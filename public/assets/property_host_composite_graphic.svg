@@ -1,0 +1,605 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <!-- Sky Gradients for the 3 Panels -->
+    <linearGradient id="corpSkyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#0B132B"/>
+      <stop offset="50%" stopColor="#1C2541"/>
+      <stop offset="85%" stopColor="#1E3A8A"/>
+      <stop offset="100%" stopColor="#0284C7"/>
+    </linearGradient>
+
+    <linearGradient id="aptSkyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#1E1B4B"/>
+      <stop offset="45%" stopColor="#4C1D95"/>
+      <stop offset="80%" stopColor="#C026D3"/>
+      <stop offset="100%" stopColor="#F59E0B"/>
+    </linearGradient>
+
+    <linearGradient id="retailSkyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#0F172A"/>
+      <stop offset="40%" stopColor="#312E81"/>
+      <stop offset="75%" stopColor="#BE185D"/>
+      <stop offset="100%" stopColor="#FB7185"/>
+    </linearGradient>
+
+    <!-- Glass & Building Gradients -->
+    <linearGradient id="glassTower1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#1E293B"/>
+      <stop offset="40%" stopColor="#38BDF8"/>
+      <stop offset="70%" stopColor="#0284C7"/>
+      <stop offset="100%" stopColor="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="glassTower2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#0F172A"/>
+      <stop offset="50%" stopColor="#0EA5E9"/>
+      <stop offset="100%" stopColor="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="aptFacade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#334155"/>
+      <stop offset="50%" stopColor="#475569"/>
+      <stop offset="100%" stopColor="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="aptWood" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#D97706"/>
+      <stop offset="100%" stopColor="#B45309"/>
+    </linearGradient>
+
+    <linearGradient id="retailFacade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#831843"/>
+      <stop offset="50%" stopColor="#9D174D"/>
+      <stop offset="100%" stopColor="#4C0519"/>
+    </linearGradient>
+
+    <linearGradient id="retailBrick" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#E11D48"/>
+      <stop offset="100%" stopColor="#BE123C"/>
+    </linearGradient>
+
+    <!-- Trucks Gradients -->
+    <linearGradient id="truckCorp" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#0284C7"/>
+      <stop offset="60%" stopColor="#0EA5E9"/>
+      <stop offset="100%" stopColor="#38BDF8"/>
+    </linearGradient>
+
+    <linearGradient id="truckApt" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#EA580C"/>
+      <stop offset="60%" stopColor="#F97316"/>
+      <stop offset="100%" stopColor="#FBBF24"/>
+    </linearGradient>
+
+    <linearGradient id="truckRetail" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#10B981"/>
+      <stop offset="60%" stopColor="#059669"/>
+      <stop offset="100%" stopColor="#34D399"/>
+    </linearGradient>
+
+    <!-- Ground Gradients -->
+    <linearGradient id="plazaGroundCorp" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#334155"/>
+      <stop offset="100%" stopColor="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="plazaGroundApt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#3F3F46"/>
+      <stop offset="100%" stopColor="#18181B"/>
+    </linearGradient>
+
+    <linearGradient id="plazaGroundRetail" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#475569"/>
+      <stop offset="100%" stopColor="#0F172A"/>
+    </linearGradient>
+
+    <!-- Drop Shadow Filters -->
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity="0.45"/>
+    </filter>
+    
+    <filter id="badgeShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000000" floodOpacity="0.6"/>
+    </filter>
+
+    <!-- Pattern: Office Grid Windows -->
+    <pattern id="officeWindows" width="16" height="24" patternUnits="userSpaceOnUse">
+      <rect x="2" y="3" width="11" height="17" rx="1.5" fill="#BAE6FD" opacity="0.85"/>
+      <rect x="3" y="4" width="9" height="15" rx="1" fill="#E0F2FE" opacity="0.95"/>
+    </pattern>
+
+    <pattern id="aptWindows" width="22" height="28" patternUnits="userSpaceOnUse">
+      <rect x="3" y="4" width="16" height="20" rx="2" fill="#FEF08A" opacity="0.9"/>
+      <line x1="11" y1="4" x2="11" y2="24" stroke="#713F12" stroke-width="1" opacity="0.6"/>
+      <line x1="3" y1="14" x2="19" y2="14" stroke="#713F12" stroke-width="1" opacity="0.6"/>
+    </pattern>
+
+    <!-- Clip Paths for 3 panels with subtle stylized angled dividers -->
+    <clipPath id="clipPanelCorp">
+      <polygon points="0,0 415,0 385,675 0,675"/>
+    </clipPath>
+
+    <clipPath id="clipPanelApt">
+      <polygon points="415,0 815,0 785,675 385,675"/>
+    </clipPath>
+
+    <clipPath id="clipPanelRetail">
+      <polygon points="815,0 1200,0 1200,675 785,675"/>
+    </clipPath>
+  </defs>
+
+  <!-- ========================================================================= -->
+  <!-- PANEL 1: CORPORATE CAMPUS & OFFICE BUILDINGS (LEFT: x=0 to 415)            -->
+  <!-- ========================================================================= -->
+  <g clip-path="url(#clipPanelCorp)">
+    <!-- Sky Background -->
+    <rect x="0" y="0" width="420" height="675" fill="url(#corpSkyGrad)"/>
+
+    <!-- Distant Office Towers & Stars -->
+    <g opacity="0.6">
+      <circle cx="60" cy="45" r="1.5" fill="#BAE6FD"/>
+      <circle cx="140" cy="30" r="1" fill="#BAE6FD"/>
+      <circle cx="220" cy="55" r="1.5" fill="#BAE6FD"/>
+      <circle cx="310" cy="25" r="2" fill="#BAE6FD"/>
+      <circle cx="360" cy="70" r="1" fill="#BAE6FD"/>
+      
+      <!-- Distant background high-rises -->
+      <rect x="30" y="140" width="70" height="340" fill="#0F172A" opacity="0.8"/>
+      <rect x="180" y="120" width="85" height="360" fill="#0F172A" opacity="0.7"/>
+    </g>
+
+    <!-- Corporate Tower 1 (Glass Skyscraper Left) -->
+    <g filter="url(#softShadow)">
+      <rect x="15" y="80" width="130" height="420" rx="4" fill="url(#glassTower1)"/>
+      <!-- Glass facade grid -->
+      <rect x="25" y="100" width="110" height="380" fill="url(#officeWindows)" opacity="0.75"/>
+      <!-- Architectural crown & spire -->
+      <polygon points="15,80 80,35 145,80" fill="#0284C7"/>
+      <line x1="80" y1="35" x2="80" y2="10" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="80" cy="8" r="3" fill="#EF4444"/>
+    </g>
+
+    <!-- Corporate Tower 2 (Center Office Complex) -->
+    <g filter="url(#softShadow)">
+      <rect x="135" y="110" width="160" height="400" rx="5" fill="url(#glassTower2)"/>
+      <rect x="145" y="130" width="140" height="360" fill="url(#officeWindows)" opacity="0.85"/>
+      <!-- Modern illuminated logo beacon on building -->
+      <rect x="175" y="120" width="80" height="16" rx="4" fill="#0F172A" stroke="#38BDF8" stroke-width="1"/>
+      <text x="215" y="132" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle" letter-spacing="1">TECH CAMPUS</text>
+    </g>
+
+    <!-- Corporate Tower 3 (Right Edge of Corp Zone) -->
+    <rect x="285" y="70" width="120" height="440" rx="4" fill="#1E293B"/>
+    <rect x="295" y="90" width="95" height="400" fill="url(#officeWindows)" opacity="0.6"/>
+
+    <!-- Paved Campus Plaza Courtyard Ground -->
+    <path d="M0,450 L420,450 L420,675 L0,675 Z" fill="url(#plazaGroundCorp)"/>
+    <!-- Plaza paving lines -->
+    <line x1="0" y1="520" x2="420" y2="520" stroke="#475569" stroke-width="2" opacity="0.4"/>
+    <line x1="0" y1="590" x2="420" y2="590" stroke="#475569" stroke-width="2" opacity="0.4"/>
+    
+    <!-- Manicured Landscaping & Bollard Lights -->
+    <rect x="10" y="440" width="70" height="15" rx="5" fill="#059669"/>
+    <circle cx="25" cy="435" r="14" fill="#10B981"/>
+    <circle cx="45" cy="432" r="16" fill="#047857"/>
+    <circle cx="65" cy="436" r="12" fill="#10B981"/>
+
+    <!-- Bollard pathway lights -->
+    <rect x="95" y="440" width="6" height="14" rx="2" fill="#64748B"/>
+    <circle cx="98" cy="439" r="4" fill="#38BDF8" opacity="0.9"/>
+    <rect x="330" y="440" width="6" height="14" rx="2" fill="#64748B"/>
+    <circle cx="333" cy="439" r="4" fill="#38BDF8" opacity="0.9"/>
+
+    <!-- CORPORATE FOOD TRUCK (Metro Bowls & Grill) -->
+    <g filter="url(#softShadow)" transform="translate(45, 430)">
+      <!-- Shadow -->
+      <ellipse cx="140" cy="180" rx="145" ry="16" fill="#000000" opacity="0.5"/>
+
+      <!-- Truck Main Body -->
+      <path d="M15,50 L200,50 Q235,50 250,85 L265,130 Q270,145 270,165 L20,165 Q10,165 10,150 L10,65 Q10,50 25,50 Z" fill="url(#truckCorp)"/>
+      <!-- Cab windshield -->
+      <path d="M210,65 L240,65 L252,110 L210,110 Z" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/>
+      <path d="M214,70 L234,70 L244,105 L214,105 Z" fill="#E0F2FE" opacity="0.8"/>
+      <!-- Driver silhouette -->
+      <circle cx="225" cy="90" r="8" fill="#1E293B"/>
+
+      <!-- Service Awning -->
+      <path d="M25,52 L195,52 L205,75 L15,75 Z" fill="#0284C7"/>
+      <!-- Awning stripes -->
+      <path d="M45,52 L65,52 L60,75 L40,75 Z" fill="#E0F2FE"/>
+      <path d="M85,52 L105,52 L100,75 L80,75 Z" fill="#E0F2FE"/>
+      <path d="M125,52 L145,52 L140,75 L120,75 Z" fill="#E0F2FE"/>
+      <path d="M165,52 L185,52 L180,75 L160,75 Z" fill="#E0F2FE"/>
+
+      <!-- Serving Window & Counter -->
+      <rect x="30" y="80" width="150" height="55" rx="3" fill="#0B132B"/>
+      <!-- Warm Kitchen Interior -->
+      <rect x="34" y="84" width="142" height="47" rx="2" fill="#FDE047" opacity="0.9"/>
+      <!-- Chef in window -->
+      <circle cx="105" cy="100" r="10" fill="#EA580C"/>
+      <rect x="97" y="80" width="16" height="12" rx="3" fill="#FFFFFF"/>
+      <rect x="94" y="110" width="22" height="15" fill="#FFFFFF"/>
+      <!-- Stainless steel counter -->
+      <rect x="25" y="132" width="160" height="7" rx="2" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1"/>
+
+      <!-- Truck Livery Badge & Text -->
+      <rect x="35" y="145" width="140" height="16" rx="4" fill="#0F172A"/>
+      <text x="105" y="157" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="1">CORP LUNCH EXPRESS</text>
+
+      <!-- Wheels -->
+      <circle cx="65" cy="165" r="22" fill="#0F172A"/>
+      <circle cx="65" cy="165" r="14" fill="#64748B"/>
+      <circle cx="65" cy="165" r="6" fill="#E2E8F0"/>
+
+      <circle cx="215" cy="165" r="22" fill="#0F172A"/>
+      <circle cx="215" cy="165" r="14" fill="#64748B"/>
+      <circle cx="215" cy="165" r="6" fill="#E2E8F0"/>
+
+      <!-- Order Menu Board on Easel -->
+      <g transform="translate(195, 125)">
+        <polygon points="12,0 32,0 40,48 4,48" fill="#1E293B"/>
+        <rect x="8" y="4" width="28" height="38" rx="2" fill="#0F172A" stroke="#E2E8F0" stroke-width="1.5"/>
+        <line x1="12" y1="12" x2="32" y2="12" stroke="#38BDF8" stroke-width="2"/>
+        <line x1="12" y1="18" x2="28" y2="18" stroke="#FDE047" stroke-width="1.5"/>
+        <line x1="12" y1="24" x2="30" y2="24" stroke="#FDE047" stroke-width="1.5"/>
+        <line x1="12" y1="30" x2="25" y2="30" stroke="#FDE047" stroke-width="1.5"/>
+      </g>
+    </g>
+
+    <!-- Tech Coworkers & Patio Cafe Table -->
+    <g transform="translate(285, 520)">
+      <!-- Cafe high-top table -->
+      <ellipse cx="40" cy="50" rx="24" ry="7" fill="#1E293B" stroke="#64748B" stroke-width="1.5"/>
+      <line x1="40" y1="50" x2="40" y2="90" stroke="#64748B" stroke-width="3"/>
+      <ellipse cx="40" cy="90" rx="16" ry="4" fill="#334155"/>
+      
+      <!-- Coworker 1 (Standing with lunch bowl & tech badge) -->
+      <circle cx="18" cy="22" r="7" fill="#FBBF24"/>
+      <rect x="12" y="30" width="14" height="26" rx="3" fill="#0284C7"/>
+      <!-- Lanyard badge -->
+      <line x1="17" y1="30" x2="19" y2="40" stroke="#EF4444" stroke-width="1"/>
+      <rect x="17" y="40" width="4" height="6" rx="1" fill="#FFFFFF"/>
+      <line x1="15" y1="56" x2="15" y2="85" stroke="#1E293B" stroke-width="3"/>
+      <line x1="22" y1="56" x2="22" y2="85" stroke="#1E293B" stroke-width="3"/>
+
+      <!-- Coworker 2 (Holding phone & coffee) -->
+      <circle cx="62" cy="20" r="7" fill="#F87171"/>
+      <rect x="55" y="28" width="14" height="28" rx="3" fill="#334155"/>
+      <line x1="58" y1="56" x2="58" y2="85" stroke="#0F172A" stroke-width="3"/>
+      <line x1="66" y1="56" x2="66" y2="85" stroke="#0F172A" stroke-width="3"/>
+    </g>
+
+    <!-- Floating Indicator Badge -->
+    <g filter="url(#badgeShadow)" transform="translate(20, 24)">
+      <rect x="0" y="0" width="180" height="34" rx="17" fill="#0F172A" opacity="0.92" stroke="#38BDF8" stroke-width="1.5"/>
+      <!-- Office Icon -->
+      <circle cx="18" cy="17" r="11" fill="#0284C7"/>
+      <path d="M12,22 L12,12 L24,12 L24,22 Z M14,14 L16,14 L16,16 L14,16 Z M18,14 L20,14 L20,16 L18,16 Z M14,18 L16,18 L16,20 L14,20 Z M18,18 L20,18 L20,20 L18,20 Z" fill="#FFFFFF"/>
+      <text x="36" y="22" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">CORPORATE CAMPUS</text>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- PANEL 2: APARTMENTS & RESIDENTIAL HUBS (CENTER: x=385 to 815)              -->
+  <!-- ========================================================================= -->
+  <g clip-path="url(#clipPanelApt)">
+    <!-- Sky Background -->
+    <rect x="380" y="0" width="440" height="675" fill="url(#aptSkyGrad)"/>
+
+    <!-- Stars & Evening Twilight Glow -->
+    <circle cx="480" cy="50" r="1.5" fill="#FEF08A"/>
+    <circle cx="560" cy="35" r="2" fill="#FEF08A"/>
+    <circle cx="670" cy="60" r="1" fill="#FEF08A"/>
+    <circle cx="750" cy="40" r="2" fill="#FEF08A"/>
+
+    <!-- Crescent Moon -->
+    <path d="M720,50 A16,16 0 1 0 740,75 A14,14 0 1 1 720,50 Z" fill="#FDE047" opacity="0.9" filter="url(#softShadow)"/>
+
+    <!-- Multi-Story Modern Apartment Complex (Center-Left) -->
+    <g filter="url(#softShadow)">
+      <!-- Main Building Block -->
+      <rect x="420" y="90" width="170" height="390" rx="6" fill="url(#aptFacade)"/>
+      <!-- Architectural Wood Accent Panels -->
+      <rect x="430" y="100" width="35" height="370" fill="url(#aptWood)"/>
+      <rect x="540" y="100" width="35" height="370" fill="url(#aptWood)"/>
+      
+      <!-- Windows Grid with Cozy Warm Glow -->
+      <rect x="475" y="115" width="55" height="340" fill="url(#aptWindows)"/>
+
+      <!-- Modern Balconies with Railings & Potted Flowers -->
+      <!-- Balcony 1 -->
+      <rect x="470" y="170" width="65" height="12" fill="#18181B"/>
+      <line x1="470" y1="162" x2="535" y2="162" stroke="#A1A1AA" stroke-width="2"/>
+      <line x1="480" y1="162" x2="480" y2="170" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="500" y1="162" x2="500" y2="170" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="520" y1="162" x2="520" y2="170" stroke="#A1A1AA" stroke-width="1.5"/>
+      <!-- Flower pot -->
+      <rect x="522" y="156" width="8" height="6" fill="#EA580C"/>
+      <circle cx="526" cy="154" r="3" fill="#10B981"/>
+
+      <!-- Balcony 2 -->
+      <rect x="470" y="250" width="65" height="12" fill="#18181B"/>
+      <line x1="470" y1="242" x2="535" y2="242" stroke="#A1A1AA" stroke-width="2"/>
+      <line x1="480" y1="242" x2="480" y2="250" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="500" y1="242" x2="500" y2="250" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="520" y1="242" x2="520" y2="250" stroke="#A1A1AA" stroke-width="1.5"/>
+
+      <!-- Balcony 3 -->
+      <rect x="470" y="330" width="65" height="12" fill="#18181B"/>
+      <line x1="470" y1="322" x2="535" y2="322" stroke="#A1A1AA" stroke-width="2"/>
+      <line x1="480" y1="322" x2="480" y2="330" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="500" y1="322" x2="500" y2="330" stroke="#A1A1AA" stroke-width="1.5"/>
+      <line x1="520" y1="322" x2="520" y2="330" stroke="#A1A1AA" stroke-width="1.5"/>
+
+      <!-- Rooftop Garden Pergola -->
+      <rect x="430" y="75" width="150" height="15" fill="#78350F" opacity="0.9"/>
+      <circle cx="450" cy="72" r="8" fill="#059669"/>
+      <circle cx="475" cy="70" r="10" fill="#10B981"/>
+      <circle cx="550" cy="73" r="7" fill="#047857"/>
+    </g>
+
+    <!-- Adjacent Residential Mid-Rise Building (Center-Right) -->
+    <g filter="url(#softShadow)">
+      <rect x="610" y="130" width="165" height="350" rx="5" fill="#1E293B"/>
+      <rect x="625" y="150" width="135" height="310" fill="url(#aptWindows)"/>
+      <rect x="640" y="138" width="90" height="14" rx="3" fill="#D97706"/>
+      <text x="685" y="149" fill="#1E1B4B" font-family="system-ui, sans-serif" font-size="8" font-weight="900" text-anchor="middle">PARKSIDE RESIDENCES</text>
+    </g>
+
+    <!-- Festoon String Lights Across Courtyard -->
+    <path d="M410,230 Q510,270 610,235 Q710,270 810,230" fill="none" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="1 10"/>
+    <g fill="#FDE047" filter="url(#softShadow)">
+      <circle cx="440" cy="245" r="3"/>
+      <circle cx="475" cy="254" r="3.5"/>
+      <circle cx="510" cy="258" r="4"/>
+      <circle cx="545" cy="255" r="3.5"/>
+      <circle cx="580" cy="247" r="3"/>
+      <circle cx="630" cy="246" r="3"/>
+      <circle cx="670" cy="255" r="3.5"/>
+      <circle cx="710" cy="257" r="4"/>
+      <circle cx="750" cy="253" r="3.5"/>
+      <circle cx="785" cy="244" r="3"/>
+    </g>
+
+    <!-- Courtyard Residential Ground with Lawn & Path -->
+    <path d="M380,450 L820,450 L820,675 L380,675 Z" fill="url(#plazaGroundApt)"/>
+    <!-- Grass lawn island -->
+    <ellipse cx="600" cy="485" rx="170" ry="25" fill="#047857" opacity="0.6"/>
+
+    <!-- RESIDENTIAL FOOD TRUCK (Artisan Pizza & Smash Burgers) -->
+    <g filter="url(#softShadow)" transform="translate(440, 425)">
+      <!-- Ground Shadow -->
+      <ellipse cx="145" cy="185" rx="145" ry="16" fill="#000000" opacity="0.5"/>
+
+      <!-- Truck Body (Warm Amber & Orange) -->
+      <path d="M15,50 L205,50 Q240,50 255,85 L270,130 Q275,145 275,165 L20,165 Q10,165 10,150 L10,65 Q10,50 25,50 Z" fill="url(#truckApt)"/>
+      
+      <!-- Cab windshield -->
+      <path d="M215,65 L245,65 L257,110 L215,110 Z" fill="#18181B" stroke="#F59E0B" stroke-width="2"/>
+      <path d="M219,70 L239,70 L249,105 L219,105 Z" fill="#FEF3C7" opacity="0.8"/>
+
+      <!-- Scalloped Retro Awning -->
+      <path d="M20,50 L200,50 L208,74 L12,74 Z" fill="#DC2626"/>
+      <path d="M35,50 L55,50 L50,74 L30,74 Z" fill="#FEF08A"/>
+      <path d="M75,50 L95,50 L90,74 L70,74 Z" fill="#FEF08A"/>
+      <path d="M115,50 L135,50 L130,74 L110,74 Z" fill="#FEF08A"/>
+      <path d="M155,50 L175,50 L170,74 L150,74 Z" fill="#FEF08A"/>
+
+      <!-- Service Window -->
+      <rect x="30" y="80" width="155" height="55" rx="3" fill="#18181B"/>
+      <rect x="34" y="84" width="147" height="47" rx="2" fill="#FEF3C7" opacity="0.95"/>
+      <!-- Pizza graphic on truck counter -->
+      <circle cx="110" cy="100" r="14" fill="#F59E0B"/>
+      <circle cx="106" cy="96" r="3" fill="#DC2626"/>
+      <circle cx="114" cy="98" r="2.5" fill="#DC2626"/>
+      <circle cx="109" cy="105" r="3" fill="#DC2626"/>
+      <!-- Counter ledge -->
+      <rect x="25" y="132" width="165" height="7" rx="2" fill="#E4E4E7"/>
+
+      <!-- Truck Name Banner -->
+      <rect x="35" y="145" width="145" height="16" rx="4" fill="#7C2D12"/>
+      <text x="107" y="157" fill="#FEF08A" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="1">COMMUNITY DINNER NIGHT</text>
+
+      <!-- Wheels -->
+      <circle cx="68" cy="165" r="22" fill="#18181B"/>
+      <circle cx="68" cy="165" r="14" fill="#71717A"/>
+      <circle cx="68" cy="165" r="6" fill="#F4F4F5"/>
+
+      <circle cx="220" cy="165" r="22" fill="#18181B"/>
+      <circle cx="220" cy="165" r="14" fill="#71717A"/>
+      <circle cx="220" cy="165" r="6" fill="#F4F4F5"/>
+    </g>
+
+    <!-- Resident with Leashed Dog & Picnic Bench -->
+    <g transform="translate(685, 520)">
+      <!-- Picnic Table -->
+      <rect x="20" y="55" width="60" height="8" rx="2" fill="#78350F"/>
+      <line x1="30" y1="63" x2="25" y2="85" stroke="#78350F" stroke-width="4"/>
+      <line x1="70" y1="63" x2="75" y2="85" stroke="#78350F" stroke-width="4"/>
+      <!-- Drinks and take-out boxes on table -->
+      <rect x="35" y="47" width="10" height="8" rx="1" fill="#FFFFFF"/>
+      <circle cx="55" cy="50" r="4" fill="#EA580C"/>
+
+      <!-- Happy Resident standing with dog -->
+      <circle cx="-10" cy="22" r="7" fill="#FDE047"/>
+      <rect x="-16" y="30" width="13" height="26" rx="3" fill="#9333EA"/>
+      <line x1="-14" y1="56" x2="-14" y2="85" stroke="#18181B" stroke-width="3"/>
+      <line x1="-7" y1="56" x2="-7" y2="85" stroke="#18181B" stroke-width="3"/>
+
+      <!-- Leash -->
+      <path d="M-6,44 Q3,60 10,72" fill="none" stroke="#F59E0B" stroke-width="1.5"/>
+      <!-- Cute Cartoon Dog -->
+      <ellipse cx="14" cy="74" rx="9" ry="6" fill="#D97706"/>
+      <circle cx="21" cy="70" r="5" fill="#D97706"/>
+      <!-- Floppy ear -->
+      <ellipse cx="20" cy="73" rx="2" ry="4" fill="#92400E"/>
+      <line x1="8" y1="78" x2="8" y2="85" stroke="#B45309" stroke-width="2"/>
+      <line x1="18" y1="78" x2="18" y2="85" stroke="#B45309" stroke-width="2"/>
+      <!-- Wagging tail -->
+      <path d="M6,72 Q2,68 4,64" fill="none" stroke="#D97706" stroke-width="2"/>
+    </g>
+
+    <!-- Floating Indicator Badge -->
+    <g filter="url(#badgeShadow)" transform="translate(425, 24)">
+      <rect x="0" y="0" width="200" height="34" rx="17" fill="#18181B" opacity="0.92" stroke="#F59E0B" stroke-width="1.5"/>
+      <!-- House / Apartment Icon -->
+      <circle cx="18" cy="17" r="11" fill="#EA580C"/>
+      <path d="M12,22 L12,16 L18,11 L24,16 L24,22 Z M16,22 L16,18 L20,18 L20,22 Z" fill="#FFFFFF"/>
+      <text x="36" y="22" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">APARTMENTS & CONDOS</text>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- PANEL 3: RETAIL CENTERS & SHOPPING PLAZAS (RIGHT: x=785 to 1200)           -->
+  <!-- ========================================================================= -->
+  <g clip-path="url(#clipPanelRetail)">
+    <!-- Sky Background -->
+    <rect x="780" y="0" width="425" height="675" fill="url(#retailSkyGrad)"/>
+
+    <!-- Evening Twilight Stars -->
+    <circle cx="860" cy="50" r="1.5" fill="#FBCFE8"/>
+    <circle cx="950" cy="30" r="2" fill="#FBCFE8"/>
+    <circle cx="1060" cy="55" r="1" fill="#FBCFE8"/>
+    <circle cx="1140" cy="40" r="2" fill="#FBCFE8"/>
+
+    <!-- Retail Storefront 1 (Brick Promenade Building) -->
+    <g filter="url(#softShadow)">
+      <rect x="805" y="100" width="180" height="380" rx="4" fill="url(#retailFacade)"/>
+      <!-- Brick parapet cornices -->
+      <rect x="800" y="90" width="190" height="18" rx="2" fill="#9F1239"/>
+      
+      <!-- Trendy Store Sign -->
+      <rect x="830" y="120" width="130" height="30" rx="4" fill="#0F172A" stroke="#F43F5E" stroke-width="1.5"/>
+      <text x="895" y="140" fill="#F43F5E" font-family="system-ui, sans-serif" font-size="12" font-weight="900" text-anchor="middle" letter-spacing="1">PLAZA BOUTIQUE</text>
+
+      <!-- Fabric Striped Awnings -->
+      <path d="M820,165 L970,165 L975,195 L815,195 Z" fill="#F43F5E"/>
+      <path d="M835,165 L855,165 L850,195 L830,195 Z" fill="#FFFFFF"/>
+      <path d="M875,165 L895,165 L890,195 L870,195 Z" fill="#FFFFFF"/>
+      <path d="M915,165 L935,165 L930,195 L910,195 Z" fill="#FFFFFF"/>
+      <path d="M955,165 L975,165 L970,195 L950,195 Z" fill="#FFFFFF"/>
+
+      <!-- Big Glass Display Windows -->
+      <rect x="825" y="205" width="140" height="150" rx="4" fill="#0F172A" stroke="#FDA4AF" stroke-width="2"/>
+      <rect x="830" y="210" width="130" height="140" rx="2" fill="#FFE4E6" opacity="0.9"/>
+      <!-- Mannequin / fashion display silhouette -->
+      <ellipse cx="895" cy="255" rx="14" ry="20" fill="#BE123C"/>
+      <circle cx="895" cy="230" r="8" fill="#BE123C"/>
+      <rect x="888" y="275" width="14" height="60" fill="#881337"/>
+    </g>
+
+    <!-- Retail Storefront 2 (Coffee, Bakery & Lifestyle Center) -->
+    <g filter="url(#softShadow)">
+      <rect x="995" y="120" width="185" height="360" rx="4" fill="#1E293B"/>
+      <!-- Sign -->
+      <rect x="1015" y="135" width="145" height="28" rx="4" fill="#047857" stroke="#34D399" stroke-width="1.5"/>
+      <text x="1087" y="153" fill="#ECFDF5" font-family="system-ui, sans-serif" font-size="11" font-weight="900" text-anchor="middle" letter-spacing="1">ARTISAN CAFE & DELI</text>
+
+      <!-- Glass Storefront -->
+      <rect x="1010" y="175" width="155" height="180" rx="3" fill="#065F46"/>
+      <rect x="1015" y="180" width="145" height="170" rx="2" fill="#A7F3D0" opacity="0.85"/>
+      <!-- Coffee cup neon icon -->
+      <circle cx="1087" cy="245" r="18" fill="#047857"/>
+      <rect x="1077" y="240" width="20" height="16" rx="3" fill="#FFFFFF"/>
+      <path d="M1097,243 C1102,243 1102,253 1097,253" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+    </g>
+
+    <!-- Promenade Ground (Cobblestone Walkway) -->
+    <path d="M780,450 L1200,450 L1200,675 L780,675 Z" fill="url(#plazaGroundRetail)"/>
+    <line x1="780" y1="515" x2="1200" y2="515" stroke="#64748B" stroke-width="2" opacity="0.3"/>
+    <line x1="780" y1="585" x2="1200" y2="585" stroke="#64748B" stroke-width="2" opacity="0.3"/>
+
+    <!-- Plaza Planters & Trees -->
+    <rect x="800" y="440" width="50" height="16" rx="4" fill="#334155"/>
+    <circle cx="825" cy="430" r="16" fill="#059669"/>
+    <circle cx="825" cy="415" r="12" fill="#10B981"/>
+
+    <!-- RETAIL FOOD TRUCK (Desserts, Gourmet Tacos & Boba) -->
+    <g filter="url(#softShadow)" transform="translate(830, 430)">
+      <!-- Ground Shadow -->
+      <ellipse cx="140" cy="180" rx="145" ry="16" fill="#000000" opacity="0.5"/>
+
+      <!-- Truck Body (Vibrant Emerald / Mint Green & Teal) -->
+      <path d="M15,50 L200,50 Q235,50 250,85 L265,130 Q270,145 270,165 L20,165 Q10,165 10,150 L10,65 Q10,50 25,50 Z" fill="url(#truckRetail)"/>
+
+      <!-- Cab Windshield -->
+      <path d="M210,65 L240,65 L252,110 L210,110 Z" fill="#0F172A" stroke="#34D399" stroke-width="2"/>
+      <path d="M214,70 L234,70 L244,105 L214,105 Z" fill="#CCFBF1" opacity="0.8"/>
+
+      <!-- Awning with Bright Teal & White Stripes -->
+      <path d="M25,52 L195,52 L205,75 L15,75 Z" fill="#0D9488"/>
+      <path d="M45,52 L65,52 L60,75 L40,75 Z" fill="#FFFFFF"/>
+      <path d="M85,52 L105,52 L100,75 L80,75 Z" fill="#FFFFFF"/>
+      <path d="M125,52 L145,52 L140,75 L120,75 Z" fill="#FFFFFF"/>
+      <path d="M165,52 L185,52 L180,75 L160,75 Z" fill="#FFFFFF"/>
+
+      <!-- Serving Window -->
+      <rect x="30" y="80" width="150" height="55" rx="3" fill="#0F172A"/>
+      <rect x="34" y="84" width="142" height="47" rx="2" fill="#FEF08A" opacity="0.95"/>
+      <!-- Boba tea & Ice cream graphic -->
+      <circle cx="105" cy="100" r="12" fill="#EC4899"/>
+      <polygon points="100,108 110,108 105,122" fill="#D97706"/>
+      <!-- Counter Ledge -->
+      <rect x="25" y="132" width="160" height="7" rx="2" fill="#E2E8F0"/>
+
+      <!-- Truck Name Banner -->
+      <rect x="35" y="145" width="140" height="16" rx="4" fill="#064E3B"/>
+      <text x="105" y="157" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle" letter-spacing="1">PLAZA SWEETS & TACOS</text>
+
+      <!-- Wheels -->
+      <circle cx="65" cy="165" r="22" fill="#0F172A"/>
+      <circle cx="65" cy="165" r="14" fill="#64748B"/>
+      <circle cx="65" cy="165" r="6" fill="#E2E8F0"/>
+
+      <circle cx="215" cy="165" r="22" fill="#0F172A"/>
+      <circle cx="215" cy="165" r="14" fill="#64748B"/>
+      <circle cx="215" cy="165" r="6" fill="#E2E8F0"/>
+    </g>
+
+    <!-- Shopper Walking with Shopping Bags -->
+    <g transform="translate(1075, 520)">
+      <!-- Shopper -->
+      <circle cx="30" cy="22" r="7" fill="#FDE047"/>
+      <rect x="23" y="30" width="14" height="26" rx="3" fill="#DB2777"/>
+      <line x1="26" y1="56" x2="26" y2="85" stroke="#1E293B" stroke-width="3"/>
+      <line x1="33" y1="56" x2="33" y2="85" stroke="#1E293B" stroke-width="3"/>
+
+      <!-- Colorful Shopping Bags -->
+      <!-- Bag 1 (Yellow) -->
+      <rect x="12" y="46" width="12" height="16" rx="2" fill="#FBBF24"/>
+      <path d="M15,46 C15,41 21,41 21,46" fill="none" stroke="#78350F" stroke-width="1.5"/>
+      <!-- Bag 2 (Cyan) -->
+      <rect x="38" y="48" width="14" height="18" rx="2" fill="#06B6D4"/>
+      <path d="M41,48 C41,42 49,42 49,48" fill="none" stroke="#164E63" stroke-width="1.5"/>
+    </g>
+
+    <!-- Floating Indicator Badge -->
+    <g filter="url(#badgeShadow)" transform="translate(820, 24)">
+      <rect x="0" y="0" width="205" height="34" rx="17" fill="#0F172A" opacity="0.92" stroke="#F43F5E" stroke-width="1.5"/>
+      <!-- Store / Shopping Bag Icon -->
+      <circle cx="18" cy="17" r="11" fill="#BE123C"/>
+      <path d="M13,16 L23,16 L22,23 L14,23 Z M15,16 C15,13 21,13 21,16" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+      <text x="36" y="22" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">RETAIL & TOWN CENTERS</text>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- BLENDED COMPOSITE DIVIDERS & SEAMLESS TRANSITION OVERLAYS                   -->
+  <!-- ========================================================================= -->
+  <!-- Divider 1 (Between Corporate and Apartments): Angled glowing divider beam -->
+  <line x1="415" y1="0" x2="385" y2="675" stroke="#38BDF8" stroke-width="3" opacity="0.75" filter="url(#softShadow)"/>
+  <line x1="415" y1="0" x2="385" y2="675" stroke="#FFFFFF" stroke-width="1" opacity="0.9"/>
+
+  <!-- Divider 2 (Between Apartments and Retail): Angled glowing divider beam -->
+  <line x1="815" y1="0" x2="785" y2="675" stroke="#F59E0B" stroke-width="3" opacity="0.75" filter="url(#softShadow)"/>
+  <line x1="815" y1="0" x2="785" y2="675" stroke="#FFFFFF" stroke-width="1" opacity="0.9"/>
+
+  <!-- Bottom Global Banner Pill: "Host Recurring Food Trucks · Corporate · Residential · Retail" -->
+  <g filter="url(#badgeShadow)" transform="translate(320, 615)">
+    <rect x="0" y="0" width="560" height="42" rx="21" fill="#0F172A" opacity="0.94" stroke="#F59E0B" stroke-width="1.5"/>
+    <!-- Center Text -->
+    <text x="280" y="26" fill="#FDE047" font-family="system-ui, sans-serif" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">
+      ★ RECURRING PROPERTY ROTATIONS: CORPORATE · RESIDENTIAL · RETAIL ★
+    </text>
+  </g>
+</svg>

@@ -1,0 +1,457 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <!-- Sky & Atmosphere Gradients -->
+    <linearGradient id="regSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#0B0F19"/>
+      <stop offset="30%" stopColor="#1E1B4B"/>
+      <stop offset="65%" stopColor="#3730A3"/>
+      <stop offset="85%" stopColor="#7C3AED"/>
+      <stop offset="100%" stopColor="#F59E0B"/>
+    </linearGradient>
+
+    <radialGradient id="regGlowHorizon" cx="50%" cy="90%" r="60%">
+      <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.45"/>
+      <stop offset="50%" stopColor="#EA580C" stopOpacity="0.25"/>
+      <stop offset="100%" stopColor="#1E1B4B" stopOpacity="0"/>
+    </radialGradient>
+
+    <!-- Mountain & PNW Pines Gradients -->
+    <linearGradient id="mtnGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#312E81"/>
+      <stop offset="100%" stopColor="#1E1B4B"/>
+    </linearGradient>
+
+    <!-- Food Truck Gradients -->
+    <linearGradient id="regTruckBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#4F46E5"/>
+      <stop offset="40%" stopColor="#6366F1"/>
+      <stop offset="80%" stopColor="#818CF8"/>
+      <stop offset="100%" stopColor="#4338CA"/>
+    </linearGradient>
+
+    <linearGradient id="regTruckRoof" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#312E81"/>
+      <stop offset="100%" stopColor="#1E1B4B"/>
+    </linearGradient>
+
+    <linearGradient id="regAwningGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#EA580C"/>
+      <stop offset="50%" stopColor="#F97316"/>
+      <stop offset="100%" stopColor="#FBBF24"/>
+    </linearGradient>
+
+    <linearGradient id="regWindowWarm" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#FEF08A"/>
+      <stop offset="100%" stopColor="#FDE047"/>
+    </linearGradient>
+
+    <!-- Digital Tablet Gradients -->
+    <linearGradient id="tabletBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#334155"/>
+      <stop offset="40%" stopColor="#1E293B"/>
+      <stop offset="100%" stopColor="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="tabletScreen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#0F172A"/>
+      <stop offset="50%" stopColor="#1E293B"/>
+      <stop offset="100%" stopColor="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="tabletHeader" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#4F46E5"/>
+      <stop offset="100%" stopColor="#7C3AED"/>
+    </linearGradient>
+
+    <linearGradient id="btnSubmit" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stopColor="#10B981"/>
+      <stop offset="50%" stopColor="#059669"/>
+      <stop offset="100%" stopColor="#047857"/>
+    </linearGradient>
+
+    <!-- Ground & Parking Lot -->
+    <linearGradient id="lotGround" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stopColor="#1E293B"/>
+      <stop offset="40%" stopColor="#0F172A"/>
+      <stop offset="100%" stopColor="#020617"/>
+    </linearGradient>
+
+    <!-- Drop Shadows -->
+    <filter id="regDropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" floodColor="#000000" floodOpacity="0.65"/>
+    </filter>
+
+    <filter id="tabletGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" floodColor="#6366F1" floodOpacity="0.35"/>
+    </filter>
+
+    <filter id="badgeFloatShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" floodColor="#000000" floodOpacity="0.5"/>
+    </filter>
+  </defs>
+
+  <!-- Sky Background -->
+  <rect x="0" y="0" width="1200" height="675" fill="url(#regSkyGrad)"/>
+  <rect x="0" y="200" width="1200" height="475" fill="url(#regGlowHorizon)"/>
+
+  <!-- Stars & Twinkles in Twilight Sky -->
+  <g fill="#FEF08A">
+    <circle cx="90" cy="60" r="1.5" opacity="0.8"/>
+    <circle cx="180" cy="40" r="2" opacity="0.9"/>
+    <circle cx="280" cy="80" r="1" opacity="0.7"/>
+    <circle cx="390" cy="50" r="2.5" opacity="0.85"/>
+    <circle cx="520" cy="70" r="1.5" opacity="0.9"/>
+    <circle cx="680" cy="35" r="2" opacity="0.75"/>
+    <circle cx="820" cy="65" r="1.5" opacity="0.8"/>
+    <circle cx="960" cy="45" r="2" opacity="0.95"/>
+    <circle cx="1080" cy="75" r="1.5" opacity="0.85"/>
+    <circle cx="1150" cy="30" r="2" opacity="0.9"/>
+    
+    <!-- Big 4-point sparkle star -->
+    <path d="M480,45 L483,55 L493,58 L483,61 L480,71 L477,61 L467,58 L477,55 Z" fill="#FFFFFF" opacity="0.95"/>
+    <path d="M760,60 L762,68 L770,70 L762,72 L760,80 L758,72 L750,70 L758,68 Z" fill="#FDE047" opacity="0.9"/>
+  </g>
+
+  <!-- Cascade Mountains Silhouette (PNW Backdrop) -->
+  <polygon points="0,320 120,250 260,310 420,210 560,290 700,240 860,310 1020,230 1140,280 1200,260 1200,460 0,460" fill="url(#mtnGrad)" opacity="0.85"/>
+  <!-- Snowy Mountain Cap (Mt. Rainier style) -->
+  <polygon points="420,210 395,245 445,245" fill="#E0E7FF" opacity="0.6"/>
+  <polygon points="1020,230 998,258 1042,258" fill="#E0E7FF" opacity="0.6"/>
+
+  <!-- Pine Tree Ridge Silhouette -->
+  <g fill="#0F766E" opacity="0.75">
+    <polygon points="50,420 70,350 90,420"/>
+    <polygon points="80,420 100,360 120,420"/>
+    <polygon points="140,420 160,340 180,420"/>
+    <polygon points="210,420 230,355 250,420"/>
+    <polygon points="300,420 325,345 350,420"/>
+    <polygon points="450,420 470,360 490,420"/>
+    <polygon points="580,420 600,350 620,420"/>
+    <polygon points="880,420 905,340 930,420"/>
+    <polygon points="1050,420 1075,345 1100,420"/>
+  </g>
+
+  <!-- Festoon String Lights Overhead -->
+  <path d="M0,150 Q300,220 600,165 Q900,225 1200,150" fill="none" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="2 12"/>
+  <g fill="#FDE047" filter="url(#badgeFloatShadow)">
+    <circle cx="80" cy="168" r="4"/>
+    <circle cx="160" cy="182" r="4.5"/>
+    <circle cx="240" cy="190" r="5"/>
+    <circle cx="320" cy="192" r="5"/>
+    <circle cx="400" cy="186" r="4.5"/>
+    <circle cx="480" cy="176" r="4"/>
+    <circle cx="560" cy="168" r="4"/>
+    <circle cx="640" cy="172" r="4.5"/>
+    <circle cx="720" cy="182" r="5"/>
+    <circle cx="800" cy="191" r="5"/>
+    <circle cx="880" cy="192" r="5"/>
+    <circle cx="960" cy="185" r="4.5"/>
+    <circle cx="1040" cy="174" r="4"/>
+    <circle cx="1120" cy="160" r="4"/>
+  </g>
+
+  <!-- Ground / Paved Parking Hub -->
+  <path d="M0,430 L1200,430 L1200,675 L0,675 Z" fill="url(#lotGround)"/>
+  <!-- Glowing Parking Stall Lines -->
+  <line x1="80" y1="520" x2="480" y2="520" stroke="#F59E0B" stroke-width="3" stroke-dasharray="20 15" opacity="0.6"/>
+  <line x1="60" y1="610" x2="520" y2="610" stroke="#F59E0B" stroke-width="3" stroke-dasharray="20 15" opacity="0.6"/>
+
+  <!-- ========================================================================= -->
+  <!-- LEFT SIDE: THE FOOD TRUCK HERO (Parked proudly at 3/4 angle)               -->
+  <!-- ========================================================================= -->
+  <g filter="url(#regDropShadow)" transform="translate(60, 240)">
+    <!-- Truck Ground Shadow -->
+    <ellipse cx="230" cy="340" rx="230" ry="24" fill="#000000" opacity="0.6"/>
+
+    <!-- Truck Roof Exhaust Fan & Air Conditioner -->
+    <rect x="130" y="55" width="55" height="18" rx="4" fill="#475569"/>
+    <ellipse cx="157" cy="55" rx="16" ry="6" fill="#64748B"/>
+    <!-- Exhaust Vents with Steam -->
+    <rect x="230" y="45" width="22" height="28" rx="3" fill="#64748B"/>
+    <path d="M236,40 Q230,25 240,15 T235,0" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.4"/>
+    <path d="M244,40 Q250,25 242,15 T248,0" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.4"/>
+
+    <!-- Truck Main Body Shell -->
+    <path d="M25,70 L340,70 Q390,70 410,120 L445,200 Q455,220 455,260 L455,305 Q455,315 440,315 L35,315 Q20,315 20,300 L20,90 Q20,70 35,70 Z" fill="url(#regTruckBody)"/>
+
+    <!-- Front Cab Windshield Glass -->
+    <path d="M350,90 L395,90 L425,185 L350,185 Z" fill="#0F172A" stroke="#818CF8" stroke-width="3"/>
+    <path d="M356,98 L388,98 L415,178 L356,178 Z" fill="#C7D2FE" opacity="0.75"/>
+    <!-- Driver Seat silhouette -->
+    <circle cx="375" cy="140" r="14" fill="#1E1B4B"/>
+
+    <!-- Front Headlight & Chrome Grille -->
+    <rect x="430" y="240" width="22" height="24" rx="6" fill="#FEF08A" stroke="#F59E0B" stroke-width="2"/>
+    <path d="M435,275 L452,275 L452,305 L435,305 Z" fill="#64748B"/>
+    <line x1="437" y1="282" x2="450" y2="282" stroke="#E2E8F0" stroke-width="2"/>
+    <line x1="437" y1="290" x2="450" y2="290" stroke="#E2E8F0" stroke-width="2"/>
+    <line x1="437" y1="298" x2="450" y2="298" stroke="#E2E8F0" stroke-width="2"/>
+
+    <!-- Retractable Striped Awning (Vibrant Coral & Gold) -->
+    <g filter="url(#badgeFloatShadow)">
+      <path d="M30,72 L325,72 L338,112 L15,112 Z" fill="#EA580C"/>
+      <!-- Striping -->
+      <path d="M60,72 L95,72 L85,112 L50,112 Z" fill="#FEF08A"/>
+      <path d="M130,72 L165,72 L155,112 L120,112 Z" fill="#FEF08A"/>
+      <path d="M200,72 L235,72 L225,112 L190,112 Z" fill="#FEF08A"/>
+      <path d="M270,72 L305,72 L295,112 L260,112 Z" fill="#FEF08A"/>
+      <!-- Scalloped valance trim -->
+      <path d="M15,112 Q26,122 37,112 Q48,122 59,112 Q70,122 81,112 Q92,122 103,112 Q114,122 125,112 Q136,122 147,112 Q158,122 169,112 Q180,122 191,112 Q202,122 213,112 Q224,122 235,112 Q246,122 257,112 Q268,122 279,112 Q290,122 301,112 Q312,122 323,112 Q334,122 338,112" fill="#EA580C"/>
+    </g>
+
+    <!-- Serving Window Cavity -->
+    <rect x="40" y="125" width="260" height="95" rx="5" fill="#0B0F19"/>
+    <!-- Warm Illuminated Commercial Kitchen Interior -->
+    <rect x="46" y="131" width="248" height="83" rx="3" fill="url(#regWindowWarm)"/>
+    <!-- Stainless steel kitchen hood & wall tiles -->
+    <rect x="52" y="135" width="236" height="22" fill="#E2E8F0" opacity="0.9"/>
+    <line x1="52" y1="145" x2="288" y2="145" stroke="#94A3B8" stroke-width="1.5"/>
+
+    <!-- Happy Cartoon Chef at Order Window Giving Thumbs Up! -->
+    <g transform="translate(145, 138)">
+      <!-- Chef Body (White chef coat) -->
+      <rect x="18" y="32" width="38" height="36" rx="6" fill="#FFFFFF"/>
+      <line x1="37" y1="32" x2="37" y2="68" stroke="#E2E8F0" stroke-width="2"/>
+      <circle cx="32" cy="42" r="2" fill="#475569"/>
+      <circle cx="32" cy="52" r="2" fill="#475569"/>
+      <!-- Red neckerchief -->
+      <polygon points="32,32 42,32 37,40" fill="#EF4444"/>
+
+      <!-- Friendly Face -->
+      <circle cx="37" cy="20" r="14" fill="#FBBF24"/>
+      <!-- Smiling Eyes & Cheerful Grin -->
+      <circle cx="32" cy="18" r="2" fill="#1E1B4B"/>
+      <circle cx="42" cy="18" r="2" fill="#1E1B4B"/>
+      <path d="M32,24 Q37,30 42,24" fill="none" stroke="#7C2D12" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="28" cy="22" r="3" fill="#F87171" opacity="0.6"/>
+      <circle cx="46" cy="22" r="3" fill="#F87171" opacity="0.6"/>
+
+      <!-- Tall Puffy Cartoon Chef Toque (Hat) -->
+      <path d="M24,10 L50,10 L54,-6 Q48,-16 37,-16 Q26,-16 20,-6 Z" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+      <rect x="23" y="6" width="28" height="6" rx="2" fill="#FFFFFF"/>
+
+      <!-- Arm Giving Big Thumbs Up 👍 -->
+      <path d="M54,42 Q70,40 76,28" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/>
+      <!-- Hand & Thumb -->
+      <circle cx="76" cy="26" r="6" fill="#FBBF24"/>
+      <line x1="76" y1="26" x2="76" y2="18" stroke="#FBBF24" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Stainless Steel Order Counter Shelf -->
+    <rect x="32" y="215" width="278" height="12" rx="3" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+
+    <!-- Sizzling Gourmet Plate on Counter -->
+    <ellipse cx="80" cy="216" rx="18" ry="4" fill="#CBD5E1"/>
+    <!-- Artisan Burger -->
+    <ellipse cx="80" cy="212" rx="12" ry="5" fill="#D97706"/>
+    <rect x="70" y="208" width="20" height="3" rx="1" fill="#10B981"/>
+    <ellipse cx="80" cy="206" rx="11" ry="4" fill="#78350F"/>
+    <ellipse cx="80" cy="202" rx="12" ry="5" fill="#F59E0B"/>
+    <!-- Steam -->
+    <path d="M78,198 Q74,190 80,184" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.7"/>
+
+    <!-- Truck Side Panel Livery & Registration Stamp -->
+    <g transform="translate(45, 238)">
+      <rect x="0" y="0" width="260" height="42" rx="8" fill="#1E1B4B" stroke="#818CF8" stroke-width="1.5"/>
+      <circle cx="28" cy="21" r="14" fill="#F59E0B"/>
+      <!-- Flame / Fork Icon -->
+      <path d="M28,12 L31,18 L34,14 L32,26 L24,26 L22,14 L25,18 Z" fill="#7C2D12"/>
+      <text x="52" y="19" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="900" letter-spacing="1">PACIFIC CRAVE GRILL</text>
+      <text x="52" y="32" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="9" font-weight="700">★ CERTIFIED PNW MOBILE VENDOR</text>
+    </g>
+
+    <!-- Chrome Bumper -->
+    <rect x="10" y="305" width="445" height="14" rx="4" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+
+    <!-- Wheels & Chrome Mag Hubcaps -->
+    <g transform="translate(95, 315)">
+      <circle cx="0" cy="0" r="38" fill="#0F172A"/>
+      <circle cx="0" cy="0" r="26" fill="#334155"/>
+      <circle cx="0" cy="0" r="18" fill="#E2E8F0"/>
+      <circle cx="0" cy="0" r="8" fill="#64748B"/>
+      <!-- Spokes -->
+      <line x1="0" y1="-18" x2="0" y2="18" stroke="#64748B" stroke-width="3"/>
+      <line x1="-18" y1="0" x2="18" y2="0" stroke="#64748B" stroke-width="3"/>
+    </g>
+
+    <g transform="translate(365, 315)">
+      <circle cx="0" cy="0" r="38" fill="#0F172A"/>
+      <circle cx="0" cy="0" r="26" fill="#334155"/>
+      <circle cx="0" cy="0" r="18" fill="#E2E8F0"/>
+      <circle cx="0" cy="0" r="8" fill="#64748B"/>
+      <line x1="0" y1="-18" x2="0" y2="18" stroke="#64748B" stroke-width="3"/>
+      <line x1="-18" y1="0" x2="18" y2="0" stroke="#64748B" stroke-width="3"/>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- RIGHT SIDE: THE DIGITAL TABLET HERO WITH REGISTRATION FORMS (Foreground)   -->
+  <!-- ========================================================================= -->
+  <g filter="url(#tabletGlow)" transform="translate(630, 85)">
+    <!-- Outer Tablet Glass Bezel (Tilted slightly & sleek) -->
+    <rect x="0" y="0" width="510" height="535" rx="32" fill="url(#tabletBezel)" stroke="#475569" stroke-width="3"/>
+    <!-- Subtle inner chrome border -->
+    <rect x="8" y="8" width="494" height="519" rx="26" fill="none" stroke="#64748B" stroke-width="1.5" opacity="0.6"/>
+
+    <!-- Tablet Front Camera Lens & Ambient Sensor -->
+    <circle cx="255" cy="18" r="4" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+    <circle cx="255" cy="18" r="1.5" fill="#38BDF8"/>
+    <circle cx="275" cy="18" r="2" fill="#1E293B"/>
+
+    <!-- TABLET SCREEN SURFACE -->
+    <g transform="translate(18, 32)">
+      <rect x="0" y="0" width="474" height="476" rx="20" fill="url(#tabletScreen)"/>
+
+      <!-- App Status Bar on Tablet -->
+      <rect x="0" y="0" width="474" height="28" rx="20" fill="#0F172A"/>
+      <text x="24" y="18" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">9:41 AM</text>
+      <!-- Battery & WiFi icon -->
+      <g fill="#94A3B8" transform="translate(420, 10)">
+        <rect x="15" y="1" width="18" height="9" rx="2" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+        <rect x="17" y="3" width="12" height="5" rx="1" fill="#10B981"/>
+        <path d="M0,8 A8,8 0 0 1 10,8" stroke="#94A3B8" stroke-width="1.5" fill="none"/>
+      </g>
+
+      <!-- Tablet App Header Bar -->
+      <g transform="translate(16, 36)">
+        <rect x="0" y="0" width="442" height="54" rx="12" fill="url(#tabletHeader)"/>
+        
+        <!-- App Icon -->
+        <rect x="12" y="9" width="36" height="36" rx="8" fill="#FFFFFF"/>
+        <path d="M18,31 L38,31 L38,24 Q38,20 34,20 L28,20 L24,24 L18,24 Z" fill="#4F46E5"/>
+        <circle cx="23" cy="33" r="3" fill="#F59E0B"/>
+        <circle cx="33" cy="33" r="3" fill="#F59E0B"/>
+
+        <!-- Header Titles -->
+        <text x="58" y="24" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="900" letter-spacing="0.5">FOOD TRUCK VENDOR REGISTRATION</text>
+        <text x="58" y="39" fill="#C7D2FE" font-family="system-ui, sans-serif" font-size="10" font-weight="600">Official Pacific Northwest Fleet Onboarding</text>
+      </g>
+
+      <!-- 3-Step Onboarding Progress Indicator -->
+      <g transform="translate(24, 104)">
+        <rect x="0" y="0" width="426" height="28" rx="14" fill="#0F172A" stroke="#334155" stroke-width="1"/>
+        
+        <!-- Step 1 Complete -->
+        <circle cx="20" cy="14" r="8" fill="#10B981"/>
+        <text x="20" y="18" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">✓</text>
+        <text x="34" y="18" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="9" font-weight="700">1. Profile</text>
+
+        <!-- Connecting Line -->
+        <line x1="86" y1="14" x2="140" y2="14" stroke="#10B981" stroke-width="2"/>
+
+        <!-- Step 2 Complete -->
+        <circle cx="156" cy="14" r="8" fill="#10B981"/>
+        <text x="156" y="18" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">✓</text>
+        <text x="170" y="18" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="9" font-weight="700">2. Menu &amp; Photos</text>
+
+        <!-- Connecting Line -->
+        <line x1="262" y1="14" x2="310" y2="14" stroke="#6366F1" stroke-width="2"/>
+
+        <!-- Step 3 Active -->
+        <circle cx="326" cy="14" r="8" fill="#6366F1"/>
+        <text x="326" y="18" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">3</text>
+        <text x="340" y="18" fill="#A5B4FC" font-family="system-ui, sans-serif" font-size="9" font-weight="700">3. Verification</text>
+      </g>
+
+      <!-- REGISTRATION FORM FIELDS CARD -->
+      <g transform="translate(16, 142)">
+        <rect x="0" y="0" width="442" height="258" rx="14" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+
+        <!-- Field 1: Truck Name -->
+        <g transform="translate(16, 12)">
+          <text x="0" y="10" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">FOOD TRUCK BUSINESS NAME</text>
+          <rect x="0" y="16" width="410" height="34" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1.5"/>
+          <text x="12" y="38" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Pacific Crave Mobile Kitchen</text>
+          <!-- Valid Checkmark -->
+          <circle cx="390" cy="33" r="9" fill="#10B981"/>
+          <text x="390" y="37" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle">✓</text>
+        </g>
+
+        <!-- Field 2: Cuisine Specialty -->
+        <g transform="translate(16, 72)">
+          <text x="0" y="10" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">CUISINE SPECIALTIES</text>
+          <rect x="0" y="16" width="410" height="34" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1.5"/>
+          <text x="12" y="38" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Gourmet Smash Burgers, Tacos &amp; Rice Bowls</text>
+          <circle cx="390" cy="33" r="9" fill="#10B981"/>
+          <text x="390" y="37" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle">✓</text>
+        </g>
+
+        <!-- Field 3: Licenses & Insurance (Badged Box) -->
+        <g transform="translate(16, 132)">
+          <text x="0" y="10" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">HEALTH PERMITS &amp; COMMERCIAL INSURANCE</text>
+          
+          <rect x="0" y="16" width="198" height="36" rx="8" fill="#064E3B" stroke="#10B981" stroke-width="1.5"/>
+          <circle cx="20" cy="34" r="8" fill="#10B981"/>
+          <text x="20" y="38" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">✓</text>
+          <text x="36" y="30" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="9" font-weight="800">King &amp; Pierce Health</text>
+          <text x="36" y="42" fill="#A7F3D0" font-family="system-ui, sans-serif" font-size="8" font-weight="600">Active &amp; Inspected</text>
+
+          <rect x="212" y="16" width="198" height="36" rx="8" fill="#064E3B" stroke="#10B981" stroke-width="1.5"/>
+          <circle cx="232" cy="34" r="8" fill="#10B981"/>
+          <text x="232" y="38" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9" font-weight="900" text-anchor="middle">✓</text>
+          <text x="248" y="30" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="9" font-weight="800">$2M Liability Policy</text>
+          <text x="248" y="42" fill="#A7F3D0" font-family="system-ui, sans-serif" font-size="8" font-weight="600">Verified Coverage</text>
+        </g>
+
+        <!-- Field 4: Operating Hubs -->
+        <g transform="translate(16, 196)">
+          <text x="0" y="10" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">PRIMARY SERVICE CITIES</text>
+          <rect x="0" y="16" width="410" height="34" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1.5"/>
+          <text x="12" y="38" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Seattle · Bellevue · Redmond · Kirkland · Tacoma</text>
+          <circle cx="390" cy="33" r="9" fill="#10B981"/>
+          <text x="390" y="37" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle">✓</text>
+        </g>
+      </g>
+
+      <!-- BIG INVITING "SUBMIT REGISTRATION" ACTION BUTTON -->
+      <g transform="translate(16, 412)" filter="url(#badgeFloatShadow)">
+        <rect x="0" y="0" width="442" height="48" rx="12" fill="url(#btnSubmit)"/>
+        <!-- Button Shine -->
+        <path d="M0,0 L442,0 L442,16 Q221,28 0,16 Z" fill="#FFFFFF" opacity="0.15"/>
+        <text x="221" y="29" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">
+          SUBMIT APPLICATION &amp; LAUNCH FREE ✓
+        </text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- FLOATING CELEBRATION BADGES AROUND THE TABLET                             -->
+  <!-- ========================================================================= -->
+  <!-- Badge 1: Instant Booking Alerts (Top Left of Tablet) -->
+  <g filter="url(#badgeFloatShadow)" transform="translate(560, 48)">
+    <rect x="0" y="0" width="180" height="42" rx="21" fill="#0F172A" stroke="#F59E0B" stroke-width="1.5"/>
+    <circle cx="21" cy="21" r="14" fill="#F59E0B"/>
+    <!-- Bell Icon -->
+    <path d="M17,25 L25,25 L25,20 C25,17 23,15 21,15 C19,15 17,17 17,20 Z M20,27 A2,2 0 0 0 22,27" fill="#7C2D12" stroke="#7C2D12" stroke-width="1"/>
+    <text x="44" y="20" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="800">INSTANT LEADS</text>
+    <text x="44" y="32" fill="#FDE047" font-family="system-ui, sans-serif" font-size="9" font-weight="600">Daily Shift Requests</text>
+  </g>
+
+  <!-- Badge 2: Verified Vendor Badge (Top Right of Tablet) -->
+  <g filter="url(#badgeFloatShadow)" transform="translate(1000, 55)">
+    <rect x="0" y="0" width="175" height="42" rx="21" fill="#0F172A" stroke="#10B981" stroke-width="1.5"/>
+    <circle cx="21" cy="21" r="14" fill="#10B981"/>
+    <!-- Shield Icon -->
+    <path d="M21,12 L28,15 L28,22 C28,26 21,30 21,30 C21,30 14,26 14,22 L14,15 Z" fill="#064E3B"/>
+    <text x="21" y="24" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="900" text-anchor="middle">★</text>
+    <text x="44" y="20" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="10" font-weight="800">VERIFIED FLEET</text>
+    <text x="44" y="32" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="9" font-weight="600">Trusted by Top Hosts</text>
+  </g>
+
+  <!-- Badge 3: 0% Setup Fees (Bottom Center Floating Pill) -->
+  <g filter="url(#badgeFloatShadow)" transform="translate(480, 608)">
+    <rect x="0" y="0" width="280" height="42" rx="21" fill="#0F172A" stroke="#818CF8" stroke-width="1.5"/>
+    <circle cx="22" cy="21" r="14" fill="#6366F1"/>
+    <text x="22" y="26" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="900" text-anchor="middle">0%</text>
+    <text x="46" y="20" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">ZERO COMMISSION FEES</text>
+    <text x="46" y="33" fill="#A5B4FC" font-family="system-ui, sans-serif" font-size="9" font-weight="600">Keep 100% of Your Shift Earnings</text>
+  </g>
+
+  <!-- Floating Confetti & Sparkles -->
+  <circle cx="610" cy="210" r="4" fill="#F43F5E"/>
+  <rect x="585" y="260" width="7" height="7" rx="1.5" fill="#FBBF24" transform="rotate(25 588 263)"/>
+  <rect x="1110" y="240" width="8" height="8" rx="1.5" fill="#38BDF8" transform="rotate(40 1114 244)"/>
+  <circle cx="1135" cy="350" r="3.5" fill="#10B981"/>
+  <rect x="1080" y="470" width="6" height="6" rx="1" fill="#F43F5E" transform="rotate(15 1083 473)"/>
+</svg>

@@ -1,0 +1,400 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <!-- Sky & Background Gradients -->
+    <linearGradient id="corpSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="45%" stop-color="#1E293B"/>
+      <stop offset="85%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#3B82F6"/>
+    </linearGradient>
+
+    <!-- Sunset Horizon Glow -->
+    <radialGradient id="horizonGlow" cx="60%" cy="80%" r="65%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.45"/>
+      <stop offset="40%" stop-color="#EA580C" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Corporate Glass Tower Gradients -->
+    <linearGradient id="glassTower1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="35%" stop-color="#0284C7"/>
+      <stop offset="70%" stop-color="#0369A1"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <linearGradient id="glassTower2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="glassTower3" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+
+    <!-- Plaza Ground Gradient -->
+    <linearGradient id="plazaGround" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="40%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Food Truck Body Gradient -->
+    <linearGradient id="truckBody" x1="0%" y1="0%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="60%" stop-color="#C2410C"/>
+      <stop offset="100%" stop-color="#9A3412"/>
+    </linearGradient>
+
+    <linearGradient id="truckRoof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+
+    <!-- Awning Stripe -->
+    <linearGradient id="awningStripe" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#FDBA74"/>
+    </linearGradient>
+
+    <!-- Warm Bistro Light Glow Filter -->
+    <filter id="glowLight" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="subtleDropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- SKY BACKGROUND -->
+  <rect width="1200" height="675" fill="url(#corpSkyGrad)"/>
+  <rect width="1200" height="675" fill="url(#horizonGlow)"/>
+
+  <!-- DISTANT CORPORATE OFFICE TOWERS (Far Background) -->
+  <g opacity="0.5">
+    <rect x="60" y="80" width="110" height="420" fill="#0B132B" rx="4"/>
+    <rect x="190" y="50" width="130" height="450" fill="#1C2541" rx="4"/>
+    <rect x="340" y="110" width="90" height="390" fill="#0B132B" rx="4"/>
+    <rect x="850" y="70" width="140" height="430" fill="#1C2541" rx="4"/>
+    <rect x="1010" y="90" width="120" height="410" fill="#0B132B" rx="4"/>
+  </g>
+
+  <!-- MID-DISTANCE MODERN GLASS TOWERS (Corporate Tech Headquarters) -->
+  <!-- Left Main Glass Tower -->
+  <g filter="url(#subtleDropShadow)">
+    <rect x="90" y="90" width="180" height="440" fill="url(#glassTower1)" rx="6"/>
+    <!-- Glass Facade Window Rows -->
+    <g fill="#7DD3FC" opacity="0.65">
+      <rect x="110" y="110" width="30" height="15" rx="2"/><rect x="150" y="110" width="30" height="15" rx="2"/><rect x="190" y="110" width="30" height="15" rx="2"/><rect x="230" y="110" width="24" height="15" rx="2"/>
+      <rect x="110" y="140" width="30" height="15" rx="2"/><rect x="150" y="140" width="30" height="15" rx="2"/><rect x="190" y="140" width="30" height="15" rx="2"/><rect x="230" y="140" width="24" height="15" rx="2"/>
+      <rect x="110" y="170" width="30" height="15" rx="2"/><rect x="150" y="170" width="30" height="15" rx="2"/><rect x="190" y="170" width="30" height="15" rx="2"/><rect x="230" y="170" width="24" height="15" rx="2"/>
+      <rect x="110" y="200" width="30" height="15" rx="2"/><rect x="150" y="200" width="30" height="15" rx="2"/><rect x="190" y="200" width="30" height="15" rx="2"/><rect x="230" y="200" width="24" height="15" rx="2"/>
+      <rect x="110" y="230" width="30" height="15" rx="2"/><rect x="150" y="230" width="30" height="15" rx="2"/><rect x="190" y="230" width="30" height="15" rx="2"/><rect x="230" y="230" width="24" height="15" rx="2"/>
+      <rect x="110" y="260" width="30" height="15" rx="2"/><rect x="150" y="260" width="30" height="15" rx="2"/><rect x="190" y="260" width="30" height="15" rx="2"/><rect x="230" y="260" width="24" height="15" rx="2"/>
+      <rect x="110" y="290" width="30" height="15" rx="2"/><rect x="150" y="290" width="30" height="15" rx="2"/><rect x="190" y="290" width="30" height="15" rx="2"/><rect x="230" y="290" width="24" height="15" rx="2"/>
+      <rect x="110" y="320" width="30" height="15" rx="2"/><rect x="150" y="320" width="30" height="15" rx="2"/><rect x="190" y="320" width="30" height="15" rx="2"/><rect x="230" y="320" width="24" height="15" rx="2"/>
+    </g>
+    <!-- Rooftop architectural terrace & antenna -->
+    <rect x="120" y="70" width="50" height="20" fill="#0284C7" rx="3"/>
+    <line x1="145" y1="40" x2="145" y2="70" stroke="#38BDF8" stroke-width="3"/>
+    <circle cx="145" cy="38" r="4" fill="#F43F5E"/>
+  </g>
+
+  <!-- Center-Right Skyscraper HQ Tower -->
+  <g filter="url(#subtleDropShadow)">
+    <rect x="760" y="40" width="220" height="490" fill="url(#glassTower2)" rx="8"/>
+    <!-- Modern Diagonal Glass Reflection Sheen -->
+    <polygon points="780,40 840,40 960,530 900,530" fill="#BAE6FD" opacity="0.18"/>
+    <!-- Window Grid -->
+    <g fill="#FEF08A" opacity="0.45">
+      <rect x="785" y="70" width="36" height="18" rx="2"/><rect x="835" y="70" width="36" height="18" rx="2"/><rect x="885" y="70" width="36" height="18" rx="2"/><rect x="935" y="70" width="30" height="18" rx="2"/>
+      <rect x="785" y="105" width="36" height="18" rx="2"/><rect x="835" y="105" width="36" height="18" rx="2"/><rect x="885" y="105" width="36" height="18" rx="2"/><rect x="935" y="105" width="30" height="18" rx="2"/>
+      <rect x="785" y="140" width="36" height="18" rx="2"/><rect x="835" y="140" width="36" height="18" rx="2"/><rect x="885" y="140" width="36" height="18" rx="2"/><rect x="935" y="140" width="30" height="18" rx="2"/>
+      <rect x="785" y="175" width="36" height="18" rx="2"/><rect x="835" y="175" width="36" height="18" rx="2"/><rect x="885" y="175" width="36" height="18" rx="2"/><rect x="935" y="175" width="30" height="18" rx="2"/>
+      <rect x="785" y="210" width="36" height="18" rx="2"/><rect x="835" y="210" width="36" height="18" rx="2"/><rect x="885" y="210" width="36" height="18" rx="2"/><rect x="935" y="210" width="30" height="18" rx="2"/>
+      <rect x="785" y="245" width="36" height="18" rx="2"/><rect x="835" y="245" width="36" height="18" rx="2"/><rect x="885" y="245" width="36" height="18" rx="2"/><rect x="935" y="245" width="30" height="18" rx="2"/>
+      <rect x="785" y="280" width="36" height="18" rx="2"/><rect x="835" y="280" width="36" height="18" rx="2"/><rect x="885" y="280" width="36" height="18" rx="2"/><rect x="935" y="280" width="30" height="18" rx="2"/>
+      <rect x="785" y="315" width="36" height="18" rx="2"/><rect x="835" y="315" width="36" height="18" rx="2"/><rect x="885" y="315" width="36" height="18" rx="2"/><rect x="935" y="315" width="30" height="18" rx="2"/>
+    </g>
+  </g>
+
+  <!-- Far Right Atrium Tower -->
+  <rect x="1000" y="120" width="160" height="410" fill="url(#glassTower3)" rx="6"/>
+  <g fill="#38BDF8" opacity="0.35">
+    <rect x="1020" y="140" width="35" height="14" rx="2"/><rect x="1065" y="140" width="35" height="14" rx="2"/><rect x="1110" y="140" width="35" height="14" rx="2"/>
+    <rect x="1020" y="170" width="35" height="14" rx="2"/><rect x="1065" y="170" width="35" height="14" rx="2"/><rect x="1110" y="170" width="35" height="14" rx="2"/>
+    <rect x="1020" y="200" width="35" height="14" rx="2"/><rect x="1065" y="200" width="35" height="14" rx="2"/><rect x="1110" y="200" width="35" height="14" rx="2"/>
+  </g>
+
+  <!-- CORPORATE CAMPUS COURTYARD GROUND -->
+  <polygon points="0,460 1200,460 1200,675 0,675" fill="url(#plazaGround)"/>
+  
+  <!-- Architectural Stone Paver Lines -->
+  <g stroke="#475569" stroke-width="1.5" opacity="0.35">
+    <line x1="0" y1="510" x2="1200" y2="510"/>
+    <line x1="0" y1="565" x2="1200" y2="565"/>
+    <line x1="0" y1="620" x2="1200" y2="620"/>
+    <line x1="180" y1="460" x2="100" y2="675"/>
+    <line x1="360" y1="460" x2="300" y2="675"/>
+    <line x1="560" y1="460" x2="520" y2="675"/>
+    <line x1="780" y1="460" x2="760" y2="675"/>
+    <line x1="980" y1="460" x2="1020" y2="675"/>
+  </g>
+
+  <!-- Campus Green Lawn Planters -->
+  <polygon points="40,470 240,470 210,505 20,505" fill="#15803D" opacity="0.85"/>
+  <rect x="25" y="500" width="190" height="6" fill="#64748B" rx="2"/>
+  <!-- Decorative Campus Planter Box Topiary Trees -->
+  <circle cx="70" cy="455" r="18" fill="#16A34A"/>
+  <circle cx="120" cy="450" r="22" fill="#22C55E"/>
+  <circle cx="170" cy="455" r="18" fill="#15803D"/>
+
+  <!-- Right Planter Box -->
+  <polygon points="980,470 1170,470 1190,505 960,505" fill="#15803D" opacity="0.85"/>
+  <circle cx="1020" cy="455" r="20" fill="#22C55E"/>
+  <circle cx="1080" cy="450" r="24" fill="#16A34A"/>
+  <circle cx="1140" cy="455" r="19" fill="#15803D"/>
+
+  <!-- CELEBRATORY BISTRO STRING LIGHTS (Spanning the Corporate Courtyard) -->
+  <g filter="url(#glowLight)">
+    <!-- Swag curve 1 -->
+    <path d="M 60,180 Q 280,260 520,200" fill="none" stroke="#FEF08A" stroke-width="2" opacity="0.6"/>
+    <!-- Swag curve 2 -->
+    <path d="M 520,200 Q 750,280 980,180" fill="none" stroke="#FEF08A" stroke-width="2" opacity="0.6"/>
+    <!-- Swag curve 3 (lower foreground) -->
+    <path d="M 240,240 Q 580,330 920,240" fill="none" stroke="#FEF08A" stroke-width="2" opacity="0.75"/>
+
+    <!-- Glowing Light Bulbs on Swag 1 -->
+    <circle cx="140" cy="225" r="5" fill="#FDE047"/><circle cx="140" cy="225" r="10" fill="#FACC15" opacity="0.3"/>
+    <circle cx="220" cy="242" r="5" fill="#FDE047"/><circle cx="220" cy="242" r="10" fill="#FACC15" opacity="0.3"/>
+    <circle cx="300" cy="246" r="5.5" fill="#FDE047"/><circle cx="300" cy="246" r="11" fill="#FACC15" opacity="0.35"/>
+    <circle cx="380" cy="238" r="5" fill="#FDE047"/><circle cx="380" cy="238" r="10" fill="#FACC15" opacity="0.3"/>
+    <circle cx="450" cy="220" r="5" fill="#FDE047"/><circle cx="450" cy="220" r="10" fill="#FACC15" opacity="0.3"/>
+
+    <!-- Glowing Light Bulbs on Swag 2 -->
+    <circle cx="600" cy="230" r="5" fill="#FDE047"/><circle cx="600" cy="230" r="10" fill="#FACC15" opacity="0.3"/>
+    <circle cx="680" cy="248" r="5.5" fill="#FDE047"/><circle cx="680" cy="248" r="11" fill="#FACC15" opacity="0.35"/>
+    <circle cx="760" cy="250" r="5.5" fill="#FDE047"/><circle cx="760" cy="250" r="11" fill="#FACC15" opacity="0.35"/>
+    <circle cx="840" cy="236" r="5" fill="#FDE047"/><circle cx="840" cy="236" r="10" fill="#FACC15" opacity="0.3"/>
+    <circle cx="910" cy="210" r="5" fill="#FDE047"/><circle cx="910" cy="210" r="10" fill="#FACC15" opacity="0.3"/>
+
+    <!-- Glowing Light Bulbs on Swag 3 (Center stage glow) -->
+    <circle cx="340" cy="280" r="6" fill="#FFFBEB"/><circle cx="340" cy="280" r="14" fill="#F59E0B" opacity="0.4"/>
+    <circle cx="440" cy="305" r="6" fill="#FFFBEB"/><circle cx="440" cy="305" r="14" fill="#F59E0B" opacity="0.4"/>
+    <circle cx="560" cy="318" r="6.5" fill="#FFFBEB"/><circle cx="560" cy="318" r="16" fill="#F59E0B" opacity="0.45"/>
+    <circle cx="680" cy="312" r="6" fill="#FFFBEB"/><circle cx="680" cy="312" r="14" fill="#F59E0B" opacity="0.4"/>
+    <circle cx="800" cy="288" r="6" fill="#FFFBEB"/><circle cx="800" cy="288" r="14" fill="#F59E0B" opacity="0.4"/>
+  </g>
+
+  <!-- CORPORATE EVENT WELCOME STANDING BANNER SIGN (Left) -->
+  <g transform="translate(140, 390)">
+    <rect x="0" y="0" width="130" height="170" rx="8" fill="#1E293B" stroke="#F59E0B" stroke-width="2.5" filter="url(#subtleDropShadow)"/>
+    <rect x="8" y="8" width="114" height="154" rx="5" fill="#0F172A"/>
+    <!-- Standing Base Poles -->
+    <line x1="20" y1="170" x2="10" y2="215" stroke="#94A3B8" stroke-width="4"/>
+    <line x1="110" y1="170" x2="120" y2="215" stroke="#94A3B8" stroke-width="4"/>
+    <rect x="0" y="213" width="130" height="4" fill="#64748B" rx="2"/>
+
+    <!-- Sign Banner Badge & Typography -->
+    <rect x="18" y="20" width="94" height="22" rx="11" fill="#EA580C"/>
+    <text x="65" y="35" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">PRIVATE PARTY</text>
+
+    <text x="65" y="62" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#F8FAFC" text-anchor="middle">CORPORATE</text>
+    <text x="65" y="78" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#F8FAFC" text-anchor="middle">CAMPUS BASH</text>
+
+    <line x1="28" y1="92" x2="102" y2="92" stroke="#F59E0B" stroke-width="1.5"/>
+
+    <text x="65" y="110" font-family="system-ui, sans-serif" font-size="8" font-weight="700" fill="#38BDF8" text-anchor="middle">★ HOST-PAID ★</text>
+    <text x="65" y="125" font-family="system-ui, sans-serif" font-size="7.5" font-weight="600" fill="#CBD5E1" text-anchor="middle">VIP GOURMET TRUCK</text>
+    <text x="65" y="139" font-family="system-ui, sans-serif" font-size="7" font-weight="500" fill="#94A3B8" text-anchor="middle">ALL-INCLUSIVE MENU</text>
+
+    <circle cx="65" cy="152" r="3" fill="#10B981"/>
+  </g>
+
+  <!-- GOURMET FOOD TRUCK (Center Stage Hero Vehicle) -->
+  <g transform="translate(360, 310)" filter="url(#subtleDropShadow)">
+    <!-- Truck Shadow on Ground -->
+    <ellipse cx="230" cy="275" rx="210" ry="24" fill="#000000" opacity="0.6"/>
+
+    <!-- Wheels -->
+    <g>
+      <!-- Rear Wheel -->
+      <circle cx="95" cy="255" r="38" fill="#1E293B"/>
+      <circle cx="95" cy="255" r="26" fill="#334155"/>
+      <circle cx="95" cy="255" r="14" fill="#94A3B8"/>
+      <circle cx="95" cy="255" r="6" fill="#0F172A"/>
+
+      <!-- Front Wheel -->
+      <circle cx="360" cy="255" r="38" fill="#1E293B"/>
+      <circle cx="360" cy="255" r="26" fill="#334155"/>
+      <circle cx="360" cy="255" r="14" fill="#94A3B8"/>
+      <circle cx="360" cy="255" r="6" fill="#0F172A"/>
+    </g>
+
+    <!-- Main Truck Body (Sleek Modern Food Truck) -->
+    <path d="M 30,50 L 320,50 L 340,95 L 430,110 L 440,240 L 30,240 Z" fill="url(#truckBody)"/>
+    
+    <!-- Chrome Trim Accent Stripe -->
+    <rect x="30" y="165" width="405" height="14" fill="#F1F5F9" opacity="0.95"/>
+    <rect x="30" y="182" width="405" height="4" fill="#F59E0B"/>
+
+    <!-- Roof Vent & Air Conditioner Unit -->
+    <rect x="70" y="25" width="80" height="25" fill="#E2E8F0" rx="4"/>
+    <rect x="170" y="28" width="60" height="22" fill="#E2E8F0" rx="3"/>
+
+    <!-- Driver Cab Windows & Front Windshield -->
+    <path d="M 345,102 L 418,118 L 420,160 L 338,160 Z" fill="#38BDF8" opacity="0.85"/>
+    <!-- Driver Seat Silhouette -->
+    <circle cx="370" cy="138" r="10" fill="#0F172A" opacity="0.6"/>
+    <!-- Headlight & Front Grille -->
+    <rect x="432" y="175" width="12" height="24" rx="4" fill="#FEF08A" filter="url(#glowLight)"/>
+    <rect x="424" y="205" width="18" height="14" rx="2" fill="#CBD5E1"/>
+
+    <!-- Service Window Cutout (Wide Catering Bay) -->
+    <rect x="65" y="75" width="235" height="85" fill="#0F172A" rx="4"/>
+    <rect x="68" y="78" width="229" height="79" fill="#1E293B"/>
+
+    <!-- Inside the Kitchen: Warm Counter & Chef -->
+    <rect x="68" y="125" width="229" height="32" fill="#F59E0B" opacity="0.9"/>
+    <!-- Warm Service Light -->
+    <rect x="75" y="80" width="215" height="6" fill="#FEF08A" filter="url(#glowLight)"/>
+
+    <!-- Chef Silhouette in Crisp White Toque Hat -->
+    <circle cx="140" cy="100" r="12" fill="#F8FAFC"/>
+    <!-- Chef Hat -->
+    <path d="M 128,95 C 126,80 154,80 152,95 Z" fill="#FFFFFF"/>
+    <rect x="127" y="112" width="26" height="30" rx="4" fill="#FFFFFF"/>
+    <!-- Plated Gourmet Burger/Dish on Counter -->
+    <ellipse cx="205" cy="123" rx="14" ry="5" fill="#FEF08A"/>
+    <circle cx="205" cy="119" r="7" fill="#EA580C"/>
+    <!-- Steam Rising from Hot Gourmet Dishes -->
+    <path d="M 200,112 Q 198,100 205,92" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.75"/>
+    <path d="M 210,114 Q 215,103 210,95" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.75"/>
+
+    <!-- Awning (Striped Corporate Festivity: Orange & Amber) -->
+    <g transform="translate(50, 48)">
+      <polygon points="0,0 265,0 280,32 0,32" fill="url(#awningStripe)"/>
+      <!-- Striped Segments -->
+      <polygon points="35,0 70,0 75,32 40,32" fill="#FFFFFF" opacity="0.9"/>
+      <polygon points="105,0 140,0 145,32 110,32" fill="#FFFFFF" opacity="0.9"/>
+      <polygon points="175,0 210,0 215,32 180,32" fill="#FFFFFF" opacity="0.9"/>
+      <polygon points="245,0 265,0 280,32 255,32" fill="#FFFFFF" opacity="0.9"/>
+      <!-- Scallop Trim -->
+      <path d="M 0,32 Q 15,40 30,32 Q 45,40 60,32 Q 75,40 90,32 Q 105,40 120,32 Q 135,40 150,32 Q 165,40 180,32 Q 195,40 210,32 Q 225,40 240,32 Q 255,40 270,32 L 280,32" fill="#EA580C"/>
+    </g>
+
+    <!-- Side Menu Chalkboard -->
+    <rect x="25" y="85" width="34" height="55" rx="3" fill="#020617" stroke="#94A3B8" stroke-width="1.5"/>
+    <line x1="30" y1="95" x2="54" y2="95" stroke="#FEF08A" stroke-width="1.5"/>
+    <line x1="30" y1="105" x2="50" y2="105" stroke="#CBD5E1" stroke-width="1"/>
+    <line x1="30" y1="115" x2="52" y2="115" stroke="#CBD5E1" stroke-width="1"/>
+    <line x1="30" y1="125" x2="48" y2="125" stroke="#CBD5E1" stroke-width="1"/>
+
+    <!-- Truck Livery Branding Graphic -->
+    <g transform="translate(145, 190)">
+      <rect x="0" y="0" width="160" height="34" rx="17" fill="#0F172A" opacity="0.9"/>
+      <text x="80" y="16" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#FEF08A" text-anchor="middle" letter-spacing="1">CORPORATE</text>
+      <text x="80" y="28" font-family="system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#F8FAFC" text-anchor="middle" letter-spacing="1.5">PRIVATE PARTY CATERING</text>
+    </g>
+  </g>
+
+  <!-- CORPORATE GUESTS & COLLEAGUES (Right Forefront Dining & Socializing) -->
+  <!-- Outdoor Dining Table & Parasol (Right Side) -->
+  <g transform="translate(860, 430)">
+    <!-- Table Umbrella / Parasol -->
+    <path d="M 30,0 C 30,-50 170,-50 170,0 Z" fill="#0284C7" filter="url(#subtleDropShadow)"/>
+    <line x1="100" y1="0" x2="100" y2="120" stroke="#64748B" stroke-width="4"/>
+
+    <!-- High-top Cocktail Table -->
+    <ellipse cx="100" cy="115" rx="55" ry="12" fill="#E2E8F0" filter="url(#subtleDropShadow)"/>
+    <line x1="100" y1="115" x2="100" y2="175" stroke="#475569" stroke-width="5"/>
+    <ellipse cx="100" cy="175" rx="30" ry="8" fill="#334155"/>
+
+    <!-- Food Platter & Refreshments on Table -->
+    <ellipse cx="90" cy="112" rx="14" ry="5" fill="#FFFFFF"/>
+    <circle cx="88" cy="110" r="4" fill="#EA580C"/>
+    <rect x="115" y="102" width="6" height="12" fill="#38BDF8" rx="1"/>
+    <rect x="125" y="104" width="6" height="10" fill="#FACC15" rx="1"/>
+  </g>
+
+  <!-- Coworkers / Corporate Professionals (Stylized Modern Vector Silhouettes) -->
+  <!-- Person 1 (Tech Manager in Navy Blazer holding plate) -->
+  <g transform="translate(830, 440)" filter="url(#subtleDropShadow)">
+    <circle cx="20" cy="20" r="12" fill="#FED7AA"/>
+    <!-- Hair -->
+    <path d="M 8,18 C 8,6 32,6 32,18 Z" fill="#451A03"/>
+    <!-- Blazer & Body -->
+    <path d="M 4,40 L 36,40 L 34,120 L 6,120 Z" fill="#1E3A8A"/>
+    <!-- White shirt inner -->
+    <polygon points="16,40 24,40 20,65" fill="#FFFFFF"/>
+    <!-- Corporate ID Badge Lanyard -->
+    <path d="M 17,40 L 20,68 L 23,40" stroke="#EA580C" stroke-width="1.5" fill="none"/>
+    <rect x="16" y="68" width="8" height="10" rx="1" fill="#FFFFFF" stroke="#64748B" stroke-width="0.5"/>
+    <!-- Arm holding gourmet food plate -->
+    <path d="M 28,52 L 48,65" stroke="#1E3A8A" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="54" cy="67" rx="10" ry="4" fill="#FFFFFF"/>
+    <circle cx="54" cy="65" r="4" fill="#F59E0B"/>
+    <!-- Trousers & Shoes -->
+    <rect x="8" y="120" width="10" height="75" fill="#334155" rx="2"/>
+    <rect x="22" y="120" width="10" height="75" fill="#334155" rx="2"/>
+    <ellipse cx="13" cy="195" rx="9" ry="4" fill="#0F172A"/>
+    <ellipse cx="27" cy="195" rx="9" ry="4" fill="#0F172A"/>
+  </g>
+
+  <!-- Person 2 (Colleague in Emerald Green holding drink, laughing) -->
+  <g transform="translate(900, 445)" filter="url(#subtleDropShadow)">
+    <circle cx="20" cy="20" r="12" fill="#FCD34D"/>
+    <!-- Hair -->
+    <path d="M 6,24 C 6,4 34,4 34,24 Z" fill="#1E293B"/>
+    <!-- Outfit -->
+    <path d="M 6,42 L 34,42 L 38,118 L 2,118 Z" fill="#059669"/>
+    <!-- Lanyard -->
+    <path d="M 16,42 L 20,66 L 24,42" stroke="#38BDF8" stroke-width="1.5" fill="none"/>
+    <rect x="16" y="66" width="8" height="10" rx="1" fill="#FFFFFF"/>
+    <!-- Arm raised in cheerful conversation -->
+    <path d="M 10,55 L -6,68" stroke="#059669" stroke-width="7" stroke-linecap="round"/>
+    <!-- Drink tumbler in hand -->
+    <rect x="-10" y="60" width="6" height="12" rx="1" fill="#38BDF8"/>
+    <!-- Slacks & Shoes -->
+    <rect x="9" y="118" width="9" height="75" fill="#1E293B" rx="2"/>
+    <rect x="22" y="118" width="9" height="75" fill="#1E293B" rx="2"/>
+    <ellipse cx="13" cy="193" rx="8" ry="4" fill="#020617"/>
+    <ellipse cx="26" cy="193" rx="8" ry="4" fill="#020617"/>
+  </g>
+
+  <!-- Person 3 (Approaching Food Truck Counter with order ticket) -->
+  <g transform="translate(685, 410)" filter="url(#subtleDropShadow)">
+    <circle cx="16" cy="18" r="11" fill="#FED7AA"/>
+    <!-- Hair -->
+    <circle cx="16" cy="14" r="12" fill="#78350F"/>
+    <!-- Casual Corporate Shirt & Jeans -->
+    <path d="M 6,36 L 26,36 L 28,110 L 4,110 Z" fill="#EA580C"/>
+    <!-- Arm pointing up at counter -->
+    <path d="M 18,48 L 40,42" stroke="#EA580C" stroke-width="6" stroke-linecap="round"/>
+    <!-- Slacks -->
+    <rect x="8" y="110" width="8" height="65" fill="#1E3A8A" rx="2"/>
+    <rect x="18" y="110" width="8" height="65" fill="#1E3A8A" rx="2"/>
+    <ellipse cx="12" cy="175" rx="7" ry="3.5" fill="#0F172A"/>
+    <ellipse cx="22" cy="175" rx="7" ry="3.5" fill="#0F172A"/>
+  </g>
+
+  <!-- FOREGROUND SUBTLE VIGNETTE & LIGHT REFLECTIONS -->
+  <ellipse cx="600" cy="650" rx="450" ry="15" fill="#FEF08A" opacity="0.08" filter="url(#glowLight)"/>
+
+  <!-- BOTTOM ACCENT RIBBON PILL -->
+  <g transform="translate(380, 605)">
+    <rect x="0" y="0" width="440" height="44" rx="22" fill="#0F172A" opacity="0.92" stroke="#F59E0B" stroke-width="2" filter="url(#subtleDropShadow)"/>
+    <circle cx="28" cy="22" r="10" fill="#EA580C"/>
+    <text x="28" y="26" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#FFFFFF" text-anchor="middle">✓</text>
+    <text x="50" y="27" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">PRIVATE & CORPORATE EVENT CATERING</text>
+    <text x="350" y="27" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#F59E0B">★ ALL-INCLUSIVE</text>
+  </g>
+</svg>

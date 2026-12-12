@@ -1,0 +1,6 @@
+{
+  "summary": "Implementation plan to redesign the Book Spots workspace and calendar toolbar into a high-density, side-by-side location and spot comparison matrix, hiding Grid-only controls in Spot Map mode and removing duplicate truck pickers.",
+  "updatedAt": "2026-11-25T07:08:06.359254057Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Community Food Trucks",
+  "short_name": "Food Trucks",
+  "description": "Local food trucks and caterers in your community. Track daily schedules and request free catering quotes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#f97316",
+  "icons": [
+    {
+      "src": "/cartoon_food_trucks_map.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,573 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip !important;
+  overscroll-behavior-x: none;
+  position: relative;
+}
+
+html {
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  @apply transition-colors duration-200;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media print {
+  /* Retain full color fidelity for branded badges, cards, accents, and status tags */
+  html, body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 10pt !important;
+    line-height: 1.35 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  @page {
+    size: 8.5in 11.0in;
+    margin: 0;
+  }
+
+  /* Hide interactive controls, studio bars, overlays, popups, toolbars, and buttons */
+  nav,
+  header.site-header,
+  footer.site-footer,
+  .no-print,
+  .studio-toolbar,
+  .sticky,
+  button,
+  a[role="button"],
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* When printing from modal, neutralize fixed backdrop overlays and scroll restrictions */
+  .fixed.inset-0,
+  #print-preview-modal-overlay {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  /* Invoice modal container in print mode */
+  .relative.w-full.max-w-4xl,
+  #print-preview-modal-container {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* Printable invoice canvas styling for single-page 8.5 x 11 Letter fitting */
+  #printable-invoice-canvas,
+  .printable-invoice-canvas,
+  #printable-event-brief {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 8in !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-color: #ffffff !important;
+    overflow: visible !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Ensure card backgrounds and borders print with high fidelity */
+  #printable-invoice-canvas .bg-amber-50\/60,
+  #printable-invoice-canvas .bg-amber-50,
+  #printable-invoice-canvas .bg-neutral-50,
+  #printable-invoice-canvas .bg-emerald-50,
+  #printable-invoice-canvas .bg-neutral-100 {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* High-contrast 8.5" x 11" Dispatch Sheet black-and-white grid layout */
+  .dispatch-print-document,
+  #dispatch-print-document {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 8.5in !important;
+    margin: 0 auto !important;
+    padding: 0.3in !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border: 2px solid #000000 !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Avoid card splits across page borders */
+  section, article, .print-card, table, tr, tbody, .avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Commercial Kitchen Avery 5160 30-Up Print Document Alignment */
+  body.printing-kitchen-labels > *:not(#printable-kitchen-label-area):not(iframe) {
+    display: none !important;
+  }
+
+  #kitchen-printable-sheet,
+  .kitchen-printable-sheet,
+  #printable-kitchen-label-area,
+  .printable-kitchen-label-area {
+    display: grid !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 8.5in !important;
+    height: 11.0in !important;
+    min-height: 11.0in !important;
+    max-height: 11.0in !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    z-index: 999999 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    padding-top: 0.5in !important;
+    padding-bottom: 0.5in !important;
+    padding-left: 0.1875in !important;
+    padding-right: 0.1875in !important;
+    grid-template-columns: 2.625in 2.625in 2.625in !important;
+    grid-template-rows: repeat(10, 1.0in) !important;
+    column-gap: 0.125in !important;
+    row-gap: 0in !important;
+    justify-content: center !important;
+    align-content: start !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  #printable-kitchen-label-area > *,
+  .printable-kitchen-label-area > * {
+    width: 2.625in !important;
+    height: 1.0in !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* Remove distracting drop shadows */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* AVERY 5160 30-UP SHEET: PRINT-SCOPED GEOMETRY (AVOIDS MOBILE OVERFLOW)    */
+/* ========================================================================= */
+@media print {
+  #printable-kitchen-label-area,
+  .printable-kitchen-label-area {
+    width: 8.5in !important;
+    height: 11.0in !important;
+    min-height: 11.0in !important;
+    max-height: 11.0in !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    padding-top: 0.5in !important;
+    padding-bottom: 0.5in !important;
+    padding-left: 0.1875in !important;
+    padding-right: 0.1875in !important;
+    display: grid !important;
+    grid-template-columns: 2.625in 2.625in 2.625in !important;
+    grid-template-rows: repeat(10, 1.0in) !important;
+    column-gap: 0.125in !important;
+    row-gap: 0in !important;
+    justify-content: center !important;
+    align-content: start !important;
+  }
+
+  #printable-kitchen-label-area > *,
+  .printable-kitchen-label-area > * {
+    width: 2.625in !important;
+    height: 1.0in !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Ensure all Leaflet and interactive maps remain strictly in the background */
+.leaflet-container {
+  z-index: 0 !important;
+  isolation: isolate !important;
+}
+
+.leaflet-pane {
+  z-index: 1 !important;
+}
+
+.leaflet-tile-pane {
+  z-index: 1 !important;
+}
+
+.leaflet-overlay-pane {
+  z-index: 2 !important;
+}
+
+.leaflet-shadow-pane {
+  z-index: 3 !important;
+}
+
+.leaflet-marker-pane {
+  z-index: 4 !important;
+}
+
+.leaflet-tooltip-pane {
+  z-index: 5 !important;
+}
+
+.leaflet-popup-pane {
+  z-index: 6 !important;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 7 !important;
+}
+
+.leaflet-control {
+  z-index: 7 !important;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 60s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Custom scrollbar styling for map popup roster lists */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(241, 245, 249, 0.5);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(203, 213, 225, 0.8);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 1);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.8);
+}
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 1);
+}
+
+/* Leaflet map popup container overrides to prevent overflow clipping */
+.leaflet-popup-content-wrapper {
+  border-radius: 1.25rem !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2) !important;
+  padding: 2px !important;
+  background-color: #ffffff !important;
+}
+
+.dark .leaflet-popup-content-wrapper {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+}
+
+.leaflet-popup-content {
+  margin: 12px !important;
+  max-height: 380px !important;
+  overflow-y: auto !important;
+}
+
+.leaflet-popup-tip {
+  background-color: #ffffff !important;
+}
+
+.dark .leaflet-popup-tip {
+  background-color: #0f172a !important;
+}
+
+/* Google Maps InfoWindow container overrides */
+.gm-style .gm-style-iw-c {
+  border-radius: 1.25rem !important;
+  max-height: 420px !important;
+  padding: 0 !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2) !important;
+}
+
+.gm-style .gm-style-iw-d {
+  overflow: auto !important;
+  max-height: 400px !important;
+}
+
+/* ========================================================================= */
+/* VARIATION 5: UTILITARIAN EDITORIAL THEME SCOPE (LOCATION ADMIN PORTAL)    */
+/* ========================================================================= */
+.v5-theme-scope {
+  --v5-bg: #f5f5f2;
+  --v5-ink: #1a1a1a;
+  --v5-accent: #2563eb;
+  --v5-border: rgba(26, 26, 26, 0.12);
+  --v5-surface: #ffffff;
+  --v5-sidebar-bg: #fdfdfb;
+  --v5-empty-bg: #fcfcf9;
+  --v5-badge-bg: rgba(0, 0, 0, 0.06);
+  background-color: var(--v5-bg);
+  color: var(--v5-ink);
+}
+
+.dark .v5-theme-scope {
+  --v5-bg: #0c0d10;
+  --v5-ink: #f5f5f2;
+  --v5-accent: #3b82f6;
+  --v5-border: rgba(245, 245, 242, 0.14);
+  --v5-surface: #14161b;
+  --v5-sidebar-bg: #101216;
+  --v5-empty-bg: #12141a;
+  --v5-badge-bg: rgba(255, 255, 255, 0.08);
+  background-color: var(--v5-bg);
+  color: var(--v5-ink);
+}
+
+.v5-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  opacity: 0.55;
+  display: block;
+}
+
+.v5-breadcrumbs {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+}
+
+.v5-stat-card {
+  background: var(--v5-surface);
+  border: 1px solid var(--v5-border);
+  padding: 1.25rem;
+  border-bottom: 3px solid var(--v5-ink);
+}
+
+.v5-stat-val {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.v5-hub-card {
+  background: var(--v5-surface);
+  border: 1px solid var(--v5-border);
+  padding: 1rem;
+  cursor: pointer;
+  position: relative;
+  text-align: left;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.v5-hub-card:hover {
+  border-color: var(--v5-ink);
+}
+
+.v5-hub-card.active {
+  border-color: var(--v5-accent);
+  box-shadow: 0 0 0 1px var(--v5-accent);
+}
+
+.v5-tab {
+  background: none;
+  border: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.5rem 0;
+  cursor: pointer;
+  opacity: 0.55;
+  border-bottom: 2px solid transparent;
+  color: var(--v5-ink);
+  transition: opacity 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.v5-tab:hover {
+  opacity: 0.85;
+}
+
+.v5-tab.active {
+  opacity: 1;
+  border-color: var(--v5-accent);
+  color: var(--v5-accent);
+}
+
+.v5-btn {
+  padding: 0.55rem 1.1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--v5-ink);
+  background: var(--v5-ink);
+  color: var(--v5-bg);
+  cursor: pointer;
+  font-family: 'Space Mono', monospace;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.v5-btn:hover {
+  opacity: 0.9;
+}
+
+.v5-btn-secondary {
+  background: transparent;
+  color: var(--v5-ink);
+}
+
+.v5-btn-secondary:hover {
+  background: var(--v5-badge-bg);
+}
+
+.v5-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  background: var(--v5-badge-bg);
+  border-radius: 2px;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.v5-admin-account {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--v5-border);
+  background: var(--v5-surface);
+  color: var(--v5-ink);
+}
+
+.v5-nav-item {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--v5-ink);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 500;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.v5-nav-item.active {
+  background: var(--v5-ink);
+  color: var(--v5-bg);
+  font-weight: 600;
+}
+
+.v5-nav-item:not(.active):hover {
+  background: var(--v5-badge-bg);
+}
+
+.v5-empty-state {
+  background: var(--v5-empty-bg);
+  border: 1px dashed var(--v5-ink);
+  padding: 3.5rem 2rem;
+  text-align: center;
+}
+

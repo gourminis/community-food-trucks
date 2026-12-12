@@ -1,0 +1,1 @@
+{"name":"Community Food Trucks","description":"Track food truck schedules, locations, and profiles with a 3-tier RBAC architecture for Super Admins, Location Admins, and Food Truck Owners, featuring per-owner Square API payments and catering invoicing.","requestFramePermissions":[],"majorCapabilities":["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]}

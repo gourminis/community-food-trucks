@@ -1,0 +1,2822 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // 0. GLOBAL SAFETY NET (DEFAULT DENY)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // 1. AUTHENTICATION, IDENTITY & PATH HARDENING PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() &&
+        request.auth.token.get('email', '') != '' &&
+        request.auth.token.get('email_verified', false) == true;
+    }
+
+    function authEmailLower() {
+      return isVerifiedEmail() ? request.auth.token.get('email', '').lower() : '';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidLongId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 256 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      let v = data.get(field, null);
+      return v == null || (v is string && v.size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      let v = data.get(field, null);
+      return v == null || ((v is int || v is float) && v >= minVal && v <= maxVal);
+    }
+
+    function isOptionalBool(data, field) {
+      let v = data.get(field, null);
+      return v == null || v is bool;
+    }
+
+    function isOptionalMap(data, field, maxKeys) {
+      let v = data.get(field, null);
+      return v == null || (v is map && v.keys().size() <= maxKeys);
+    }
+
+    function isOptionalList(data, field, maxLen) {
+      let v = data.get(field, null);
+      return v == null || (v is list && v.size() <= maxLen);
+    }
+
+    function isOptionalStringList(data, field, maxLen) {
+      let v = data.get(field, null);
+      return v == null || (v is list && v.size() <= maxLen);
+    }
+
+    // =========================================================================
+    // 2. ROLE & RELATIONAL OWNERSHIP HIERARCHIES (NO CLIENT CLAIMS)
+    // =========================================================================
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.get('email', '') != '' &&
+          request.auth.token.get('email_verified', false) == true &&
+          request.auth.token.get('email', '').lower() == 'gourminis@gmail.com') ||
+        (exists(/databases/$(database)/documents/owners/$(request.auth.uid)) && (
+          get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.get('role', '') == 'super_admin' ||
+          get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.get('isAdmin', false) == true
+        ))
+      );
+    }
+
+    function getUserRole() {
+      return exists(/databases/$(database)/documents/owners/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/owners/$(request.auth.uid)).data.get('role', 'foodie')
+        : 'foodie';
+    }
+
+    function isTruckOwnerRole() {
+      return isSignedIn() && (isSuperAdmin() || getUserRole() == 'truck_owner');
+    }
+
+    function isLocationAdminRole() {
+      return isSignedIn() && (isSuperAdmin() || getUserRole() == 'location_admin');
+    }
+
+    function isVendorOrAdmin() {
+      return isSignedIn() && (isSuperAdmin() || getUserRole() in ['truck_owner', 'location_admin']);
+    }
+
+    function isTruckOwner(truckId) {
+      return isSignedIn() && isValidId(truckId) &&
+        exists(/databases/$(database)/documents/trucks/$(truckId)) &&
+        get(/databases/$(database)/documents/trucks/$(truckId)).data.get('ownerId', '') == request.auth.uid;
+    }
+
+    function isLocationManager(locationId) {
+      return isSignedIn() && (
+        isSuperAdmin() ||
+        (isValidId(locationId) &&
+          exists(/databases/$(database)/documents/locations/$(locationId)) && (
+            get(/databases/$(database)/documents/locations/$(locationId)).data.get('managerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/locations/$(locationId)).data.get('managerUserId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/locations/$(locationId)).data.get('primaryManagerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/locations/$(locationId)).data.get('assignedAdminUid', '') == request.auth.uid ||
+            (request.auth.uid in get(/databases/$(database)/documents/locations/$(locationId)).data.get('coManagerUserIds', []))
+          ))
+      );
+    }
+
+    function matchesVerifiedEmail(data, field) {
+      return isVerifiedEmail() &&
+        field in data &&
+        data[field] is string &&
+        data[field].lower() == authEmailLower();
+    }
+
+    // =========================================================================
+    // 3. ENTITY VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP & SIZE GUARDS)
+    // =========================================================================
+    function isValidOwnerProfile(data, ownerId) {
+      return data.keys().size() <= 45 &&
+        isOptionalString(data, 'uid', 128) &&
+        (!('uid' in data) || data.uid == ownerId) &&
+        isOptionalString(data, 'email', 255) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'firstName', 80) &&
+        isOptionalString(data, 'lastName', 80) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'photoURL', 2048) &&
+        isOptionalString(data, 'adminNotes', 4000) &&
+        isOptionalString(data, 'suspensionReason', 1000) &&
+        isOptionalBool(data, 'isAdmin') &&
+        isOptionalBool(data, 'isPro') &&
+        isOptionalBool(data, 'isProMember') &&
+        isOptionalBool(data, 'isSuspended') &&
+        isOptionalMap(data, 'foodiePreferences', 30) &&
+        isOptionalMap(data, 'squareConfig', 30) &&
+        isOptionalStringList(data, 'assignedLocations', 100) &&
+        isOptionalStringList(data, 'cateringOrderIds', 200) &&
+        isOptionalStringList(data, 'clientAccessTokens', 200) &&
+        (!('role' in data) || data.role in ['foodie', 'truck_owner', 'location_admin', 'super_admin', 'subscriber']) &&
+        (!('status' in data) || data.status in ['active', 'suspended', 'pending', 'removed']);
+    }
+
+    function isNonPrivilegedOwnerCreate(data) {
+      return (!('role' in data) || data.role in ['foodie', 'truck_owner']) &&
+        (!('isAdmin' in data) || data.isAdmin == false) &&
+        (!('isPro' in data) || data.isPro == false) &&
+        (!('isProMember' in data) || data.isProMember == false) &&
+        (!('isSuspended' in data) || data.isSuspended == false) &&
+        (!('status' in data) || data.status == 'active') &&
+        (!('assignedLocations' in data) || (data.assignedLocations is list && data.assignedLocations.size() == 0)) &&
+        !('adminNotes' in data);
+    }
+
+    function isValidTruck(data) {
+      return data.keys().size() <= 80 &&
+        isValidString(data.get('name', ''), 1, 120) &&
+        isOptionalString(data, 'description', 2000) &&
+        isOptionalString(data, 'bio', 2000) &&
+        isOptionalString(data, 'cuisine', 80) &&
+        isOptionalString(data, 'priceCategory', 10) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'contactPhone', 40) &&
+        isOptionalString(data, 'email', 255) &&
+        isOptionalString(data, 'contactEmail', 255) &&
+        isOptionalString(data, 'website', 500) &&
+        isOptionalString(data, 'instagram', 120) &&
+        isOptionalString(data, 'logo', 2048) &&
+        isOptionalString(data, 'truckPhoto', 2048) &&
+        isOptionalString(data, 'menuPhoto', 2048) &&
+        isOptionalString(data, 'image', 2048) &&
+        isOptionalString(data, 'ownerId', 128) &&
+        isOptionalStringList(data, 'foodPhotos', 30) &&
+        isOptionalNumber(data, 'rating', 0, 5) &&
+        isOptionalNumber(data, 'reviewCount', 0, 1000000);
+    }
+
+    function isValidLocation(data) {
+      return data.keys().size() <= 80 &&
+        isValidString(data.get('name', ''), 1, 150) &&
+        isOptionalString(data, 'address', 300) &&
+        isOptionalString(data, 'zone', 100) &&
+        isOptionalString(data, 'parkingInstructions', 4000) &&
+        isOptionalString(data, 'contactName', 120) &&
+        isOptionalString(data, 'contactPhone', 40) &&
+        isOptionalString(data, 'gateAccessCode', 100) &&
+        isOptionalString(data, 'complianceNotes', 2000) &&
+        isOptionalNumber(data, 'maxTruckCapacity', 0, 500) &&
+        isOptionalBool(data, 'isArchived') &&
+        isOptionalStringList(data, 'coManagerUserIds', 50) &&
+        (!('status' in data) || data.status in ['active', 'maintenance', 'closed', 'pending', 'archived']);
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().size() <= 30 &&
+        isValidId(data.get('truckId', '')) &&
+        isValidString(data.get('name', ''), 1, 120) &&
+        isOptionalString(data, 'description', 1500) &&
+        isOptionalNumber(data, 'price', 0, 100000) &&
+        isOptionalString(data, 'category', 80) &&
+        isOptionalString(data, 'photo', 2048) &&
+        isOptionalBool(data, 'isAvailable');
+    }
+
+    function isValidReview(data) {
+      return data.keys().size() <= 28 &&
+        isValidId(data.get('truckId', '')) &&
+        isValidString(data.get('userId', ''), 1, 128) &&
+        isOptionalString(data, 'userName', 120) &&
+        data.get('rating', 0) is number &&
+        data.rating >= 1 && data.rating <= 5 &&
+        isOptionalString(data, 'comment', 2000) &&
+        isOptionalString(data, 'favoriteDish', 150) &&
+        isOptionalString(data, 'reviewerEmail', 255) &&
+        isOptionalString(data, 'posterId', 128) &&
+        isOptionalString(data, 'posterTitle', 200) &&
+        isOptionalStringList(data, 'quickTags', 10) &&
+        (!('moderationStatus' in data) || data.moderationStatus in ['approved', 'pending_approval', 'rejected']) &&
+        (!('source' in data) || data.source in ['local', 'google', 'yelp', 'qr_scan']);
+    }
+
+    function isValidSocialPost(data) {
+      return data.keys().size() <= 35 &&
+        isValidId(data.get('truckId', '')) &&
+        isOptionalString(data, 'truckName', 120) &&
+        isOptionalString(data, 'title', 200) &&
+        isOptionalString(data, 'content', 4000) &&
+        isOptionalString(data, 'imageUrl', 2048) &&
+        isOptionalNumber(data, 'likesCount', 0, 10000000) &&
+        isOptionalStringList(data, 'likedBy', 500);
+    }
+
+    function isValidScheduleOrBooking(data) {
+      return data.keys().size() <= 45 &&
+        isOptionalString(data, 'truckId', 128) &&
+        isOptionalString(data, 'locationId', 128) &&
+        isOptionalString(data, 'date', 32) &&
+        isOptionalString(data, 'startTime', 20) &&
+        isOptionalString(data, 'endTime', 20) &&
+        isOptionalString(data, 'notes', 2000) &&
+        isOptionalString(data, 'eventName', 250) &&
+        isOptionalNumber(data, 'spotNumber', 0, 1000) &&
+        (!('status' in data) || data.status in ['confirmed', 'pending', 'completed', 'cancelled', 'approved', 'rejected', 'available', 'booked', 'blocked', 'inactive']);
+    }
+
+    function isValidBookingRequest(data) {
+      return data.keys().size() <= 40 &&
+        isValidId(data.get('truckId', '')) &&
+        isValidId(data.get('locationId', '')) &&
+        isOptionalString(data, 'truckName', 120) &&
+        isOptionalString(data, 'targetDate', 32) &&
+        isOptionalString(data, 'targetTimeSlot', 80) &&
+        isOptionalString(data, 'notes', 2000) &&
+        isOptionalString(data, 'rejectionReason', 1000) &&
+        (!('status' in data) || data.status in ['pending', 'approved', 'rejected', 'cancelled', 'confirmed']);
+    }
+
+    function isValidCateringRequest(data) {
+      let cStatus = data.get('cancellationStatus', null);
+      let st = data.get('status', null);
+      return data.keys().size() <= 90 &&
+        isValidString(data.get('clientName', ''), 1, 150) &&
+        isValidString(data.get('clientEmail', ''), 3, 255) &&
+        isOptionalString(data, 'clientPhone', 40) &&
+        isOptionalString(data, 'eventAddress', 400) &&
+        isOptionalNumber(data, 'taxRatePct', 0, 25) &&
+        isOptionalNumber(data, 'headcount', 1, 500000) &&
+        isOptionalNumber(data, 'budgetAmount', 0, 10000000) &&
+        isOptionalString(data, 'specialRequests', 3000) &&
+        isOptionalString(data, 'clientAccessToken', 128) &&
+        isOptionalNumber(data, 'cancellation_penalty_amount', 0, 10000000) &&
+        isOptionalStringList(data, 'dispatchedTruckIds', 100) &&
+        (cStatus == null || cStatus in [
+          'pending_owner_review',
+          'pending_admin_review',
+          'approved_full_refund',
+          'approved_with_penalty',
+          'rejected'
+        ]) &&
+        (st == null || st in [
+          'PENDING',
+          'DISPATCHED',
+          'BIDDING_OPEN',
+          'AWARDED',
+          'CLOSED',
+          'CANCELLED',
+          'CANCELLATION_REQUESTED',
+          'cancellation_pending',
+          'cancelled_with_fee'
+        ]);
+    }
+
+    function isValidCateringEvent(data) {
+      return data.keys().size() <= 25 &&
+        isOptionalString(data, 'id', 128) &&
+        isOptionalString(data, 'client_name', 150) &&
+        isOptionalString(data, 'clientEmail', 255) &&
+        isOptionalString(data, 'clientUserId', 128) &&
+        isOptionalString(data, 'truckId', 128) &&
+        isOptionalString(data, 'lastActingVendorId', 128) &&
+        isOptionalString(data, 'event_date', 64) &&
+        isOptionalString(data, 'location_name', 400) &&
+        isOptionalString(data, 'cancellation_reason', 2000) &&
+        isOptionalString(data, 'cancellation_requested_by', 150) &&
+        isOptionalString(data, 'cancellationTokenProof', 128) &&
+        isOptionalBool(data, 'isDispatchedBeforeCancellation') &&
+        isOptionalStringList(data, 'assigned_vendor_ids', 50) &&
+        isOptionalStringList(data, 'vendors_approved', 50) &&
+        isOptionalStringList(data, 'vendors_fee_approved', 50) &&
+        isOptionalStringList(data, 'vendors_denied', 50) &&
+        isOptionalMap(data, 'owner_reason_notes', 50) &&
+        isOptionalMap(data, 'vendor_cancellation_approvals', 50) &&
+        (!('status' in data) || data.status in ['active', 'cancellation_pending', 'cancelled', 'cancelled_with_fee']);
+    }
+
+    function isValidCateringBid(data) {
+      return data.keys().size() <= 45 &&
+        isValidId(data.get('requestId', '')) &&
+        isValidId(data.get('truckId', '')) &&
+        isOptionalString(data, 'truckName', 120) &&
+        isOptionalNumber(data, 'totalBidAmount', 0, 10000000) &&
+        isOptionalNumber(data, 'perPersonRate', 0, 100000) &&
+        isOptionalString(data, 'proposalNotes', 4000) &&
+        isOptionalList(data, 'lineItems', 100) &&
+        (!('status' in data) || data.status in ['DRAFT', 'SUBMITTED', 'SELECTED', 'REJECTED', 'WITHDRAWN']);
+    }
+
+    function isValidCateringInvoice(data) {
+      return data.keys().size() <= 55 &&
+        isOptionalString(data, 'invoiceNumber', 64) &&
+        isOptionalString(data, 'requestId', 128) &&
+        isOptionalString(data, 'truckId', 128) &&
+        isOptionalString(data, 'clientName', 150) &&
+        isOptionalString(data, 'clientEmail', 255) &&
+        isOptionalNumber(data, 'subtotalAmount', 0, 10000000) &&
+        isOptionalNumber(data, 'taxAmount', 0, 5000000) &&
+        isOptionalNumber(data, 'totalAmount', 0, 15000000) &&
+        isOptionalList(data, 'lineItems', 150) &&
+        (!('status' in data) || data.status in ['draft', 'sent', 'paid', 'ISSUED', 'PENDING_PAYMENT', 'DEPOSIT_PAID', 'PAID_IN_FULL', 'VOID']);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().size() <= 40 &&
+        isOptionalString(data, 'bookingRequestId', 128) &&
+        isOptionalString(data, 'truckId', 128) &&
+        isOptionalString(data, 'locationId', 128) &&
+        isOptionalNumber(data, 'amountCharged', 0, 10000000) &&
+        (!('status' in data) || data.status in ['unpaid', 'paid', 'processing', 'refunded', 'failed', 'completed']);
+    }
+
+    function isValidMessagePayload(data) {
+      return data.keys().size() <= 30 &&
+        isOptionalString(data, 'conversationId', 128) &&
+        isOptionalString(data, 'requestId', 128) &&
+        isOptionalString(data, 'senderId', 128) &&
+        isOptionalString(data, 'senderName', 120) &&
+        isOptionalString(data, 'text', 4000) &&
+        isOptionalString(data, 'messageBody', 4000) &&
+        isOptionalString(data, 'message', 4000) &&
+        isOptionalBool(data, 'isRead');
+    }
+
+    function isValidClassifiedListing(data) {
+      return data.keys().size() <= 45 &&
+        isValidString(data.get('title', ''), 2, 180) &&
+        isValidString(data.get('description', ''), 1, 6000) &&
+        isOptionalNumber(data, 'price', 0, 10000000) &&
+        isValidString(data.get('sellerId', ''), 1, 128) &&
+        isOptionalString(data, 'sellerName', 120) &&
+        isOptionalString(data, 'sellerEmail', 255) &&
+        isOptionalString(data, 'sellerPhone', 40) &&
+        isOptionalString(data, 'city', 100) &&
+        isOptionalString(data, 'state', 32) &&
+        isOptionalString(data, 'primaryImage', 2048) &&
+        isOptionalList(data, 'images', 20) &&
+        isOptionalNumber(data, 'viewsCount', 0, 100000000) &&
+        isOptionalNumber(data, 'inquiriesCount', 0, 10000000) &&
+        (!('category' in data) || data.category in ['trucks_trailers', 'kitchen_equipment', 'generators_parts_pos', 'commissary_parking']) &&
+        (!('condition' in data) || data.condition in ['new', 'like_new', 'good', 'fair', 'needs_work']) &&
+        (!('status' in data) || data.status in ['active', 'sold', 'pending', 'flagged', 'archived']);
+    }
+
+    function isValidClassifiedInquiry(data) {
+      return data.keys().size() <= 30 &&
+        isValidId(data.get('listingId', '')) &&
+        isValidString(data.get('sellerId', ''), 1, 128) &&
+        isValidString(data.get('buyerName', ''), 1, 120) &&
+        isValidString(data.get('buyerEmail', ''), 3, 255) &&
+        isValidString(data.get('message', ''), 1, 3000) &&
+        isOptionalString(data, 'buyerPhone', 40) &&
+        isOptionalString(data, 'sellerReply', 3000) &&
+        isOptionalNumber(data, 'offerAmount', 0, 10000000) &&
+        (!('status' in data) || data.status in ['unread', 'read', 'replied', 'archived']);
+    }
+
+    function isValidTradingCard(data) {
+      return data.keys().size() <= 25 &&
+        isValidString(data.get('userId', ''), 1, 128) &&
+        isValidId(data.get('truckId', '')) &&
+        isValidString(data.get('truckName', ''), 1, 120) &&
+        isOptionalNumber(data, 'visitCount', 1, 100000) &&
+        isOptionalString(data, 'favoriteDish', 150) &&
+        isOptionalList(data, 'visitHistory', 500) &&
+        (!('rarity' in data) || data.rarity in ['bronze', 'silver', 'gold', 'diamond']);
+    }
+
+    function isValidBugLog(data) {
+      return data.keys().size() <= 30 &&
+        isValidString(data.get('error_message', ''), 1, 4096) &&
+        isOptionalString(data, 'page_url', 2048) &&
+        isOptionalString(data, 'reproduction_steps', 4096) &&
+        isOptionalString(data, 'stack_trace', 65536) &&
+        isOptionalString(data, 'reporter_email', 255) &&
+        isOptionalString(data, 'admin_notes', 8192) &&
+        (!('source_type' in data) || data.source_type in ['USER_SUBMISSION', 'AUTOMATED_EXCEPTION']) &&
+        (!('severity' in data) || data.severity in ['P1_BLOCKER', 'P2_CRITICAL', 'P3_MINOR', 'P4_ENHANCEMENT']) &&
+        (!('status' in data) || data.status in ['OPEN', 'INVESTIGATING', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED']);
+    }
+
+    function isValidTelemetryEvent(data) {
+      return data.keys().size() <= 35 &&
+        isOptionalString(data, 'sessionId', 128) &&
+        isOptionalString(data, 'truckId', 128) &&
+        isOptionalString(data, 'posterId', 128) &&
+        isOptionalString(data, 'landingPage', 500) &&
+        isOptionalString(data, 'currentPage', 500) &&
+        isOptionalString(data, 'referrer', 1000) &&
+        isOptionalString(data, 'sourcePage', 500) &&
+        isOptionalNumber(data, 'mapsApiCallCount', 0, 100000);
+    }
+
+    function isValidConfigPayload(data) {
+      return data.keys().size() <= 60;
+    }
+
+    function isValidGuestCateringCreate(data) {
+      return data.get('status', 'PENDING') in ['PENDING', 'BIDDING_OPEN'] &&
+        data.get('bidsCount', 0) == 0 &&
+        !('selectedBidId' in data) &&
+        !('awardedTruckId' in data) &&
+        !('claimedWithToken' in data) &&
+        isValidString(data.get('clientAccessToken', ''), 10, 128);
+    }
+
+    function canClaimGuestCateringRequest() {
+      return isVerifiedEmail() &&
+        existing().get('clientUserId', '') == '' &&
+        existing().get('userId', '') == '' &&
+        !('claimedWithToken' in existing()) &&
+        isValidString(existing().get('clientAccessToken', ''), 10, 128) &&
+        matchesVerifiedEmail(existing(), 'clientEmail') &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientUserId', 'userId', 'claimedWithToken', 'updatedAt'
+        ]) &&
+        incoming().get('clientUserId', '') == request.auth.uid &&
+        incoming().get('userId', '') == request.auth.uid &&
+        incoming().get('claimedWithToken', '') == existing().clientAccessToken;
+    }
+
+    function listOrEmpty(data, field) {
+      return (field in data && data[field] is list) ? data[field] : [];
+    }
+
+    function listHas(data, field, val) {
+      return field in data && data[field] is list && (val in data[field]);
+    }
+
+    function isAssignedTruckIdOnRequest(reqData, truckId) {
+      return isValidId(truckId) && (
+        listHas(reqData, 'assigned_vendor_ids', truckId) ||
+        listHas(reqData, 'dispatchedTruckIds', truckId) ||
+        listHas(reqData, 'assignedTruckIds', truckId) ||
+        listHas(reqData, 'selectedTruckIds', truckId) ||
+        truckId == reqData.get('awardedTruckId', '') ||
+        truckId == reqData.get('winningTruckId', '') ||
+        truckId == reqData.get('exclusiveTruckId', '') ||
+        truckId == reqData.get('targetTruckId', '')
+      );
+    }
+
+    function isCateringRequestClientData(reqData) {
+      return isSignedIn() && (
+        reqData.get('userId', '') == request.auth.uid ||
+        reqData.get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(reqData, 'clientEmail')
+      );
+    }
+
+    function isCateringRequestClientById(reqId) {
+      return isSignedIn() && (
+        (exists(/databases/$(database)/documents/catering_requests/$(reqId)) &&
+          isCateringRequestClientData(get(/databases/$(database)/documents/catering_requests/$(reqId)).data)) ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(reqId)) &&
+          isCateringRequestClientData(get(/databases/$(database)/documents/cateringRequests/$(reqId)).data))
+      );
+    }
+
+    function isValidClientCateringUpdate() {
+      let existingStatus = existing().get('status', '');
+      let incomingStatus = incoming().get('status', existingStatus);
+      let changed = incoming().diff(existing()).affectedKeys();
+      return existingStatus != 'CLOSED' &&
+        isCateringRequestClientData(existing()) &&
+        // Lock identity, client email, and secret access token against tampering
+        (existing().get('clientAccessToken', null) == null ||
+          incoming().get('clientAccessToken', '') == existing().get('clientAccessToken', '')) &&
+        incoming().get('clientEmail', '').lower() == existing().get('clientEmail', '').lower() &&
+        (existing().get('userId', '') == '' || incoming().get('userId', '') == existing().get('userId', '')) &&
+        (existing().get('clientUserId', '') == '' || incoming().get('clientUserId', '') == existing().get('clientUserId', '')) &&
+        // Clients cannot forge vendor cancellation decisions or penalty overrides
+        !changed.hasAny(['cancellationResolution', 'cancellation_penalty_amount', 'owner_reason_notes']) &&
+        (!changed.hasAny(['vendors_approved']) || listOrEmpty(incoming(), 'vendors_approved').size() == 0) &&
+        (!changed.hasAny(['vendors_fee_approved']) || listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0) &&
+        (!changed.hasAny(['vendors_denied']) || listOrEmpty(incoming(), 'vendors_denied').size() == 0) &&
+        // Once dispatched, clients must go through cancellation_pending rather than self-cancelling/closing
+        (!(existingStatus in ['DISPATCHED', 'BIDDING_OPEN', 'AWARDED', 'cancellation_pending', 'CANCELLATION_REQUESTED']) ||
+          !(incomingStatus in ['CANCELLED', 'cancelled_with_fee', 'CLOSED']));
+    }
+
+    function isValidVendorCancellationResolution() {
+      let resMap = incoming().get('cancellationResolution', null);
+      let actingTruckId = (resMap is map) ? resMap.get('resolvedByTruckId', '') : '';
+      return isVerifiedEmail() &&
+        isVendorOrAdmin() &&
+        existing().get('status', '') in ['cancellation_pending', 'CANCELLATION_REQUESTED'] &&
+        incoming().get('status', '') in ['cancellation_pending', 'CANCELLED', 'cancelled_with_fee', 'AWARDED'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'cancellationStatus',
+          'cancellation_penalty_amount',
+          'cancellationResolution',
+          'vendors_approved',
+          'vendors_fee_approved',
+          'vendors_denied',
+          'owner_reason_notes',
+          'updatedAt'
+        ]) &&
+        isTruckOwner(actingTruckId) &&
+        isAssignedTruckIdOnRequest(existing(), actingTruckId);
+    }
+
+    function isValidClientTokenCancellationRequest() {
+      let existingStatus = existing().get('status', '');
+      return isValidString(existing().get('clientAccessToken', ''), 10, 128) &&
+        incoming().get('cancellationTokenProof', '') == existing().clientAccessToken &&
+        existingStatus in ['PENDING', 'DISPATCHED', 'BIDDING_OPEN', 'AWARDED'] &&
+        incoming().get('status', '') == 'cancellation_pending' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'cancellationReason',
+          'cancellationRequestedAt',
+          'cancellationRequestedBy',
+          'cancellationInitiatedBy',
+          'cancellationStatus',
+          'cancellationTokenProof',
+          'isDispatchedBeforeCancellation',
+          'assigned_vendor_ids',
+          'vendors_approved',
+          'vendors_fee_approved',
+          'vendors_denied',
+          'updatedAt'
+        ]) &&
+        // Host cannot forge vendor approvals/denials or hide an already-dispatched event from assigned trucks
+        listOrEmpty(incoming(), 'vendors_approved').size() == 0 &&
+        listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0 &&
+        listOrEmpty(incoming(), 'vendors_denied').size() == 0 &&
+        (!(existingStatus in ['DISPATCHED', 'BIDDING_OPEN', 'AWARDED']) || (
+          incoming().get('isDispatchedBeforeCancellation', false) == true &&
+          listOrEmpty(incoming(), 'assigned_vendor_ids').hasAll(listOrEmpty(existing(), 'dispatchedTruckIds')) &&
+          listOrEmpty(incoming(), 'assigned_vendor_ids').hasAll(listOrEmpty(existing(), 'assigned_vendor_ids'))
+        ));
+    }
+
+    function isPendingCancellationRequestForTruck(reqId, truckId) {
+      return isValidId(reqId) && (
+        (exists(/databases/$(database)/documents/catering_requests/$(reqId)) &&
+          get(/databases/$(database)/documents/catering_requests/$(reqId)).data.get('status', '') in ['cancellation_pending', 'CANCELLATION_REQUESTED'] &&
+          isAssignedTruckIdOnRequest(get(/databases/$(database)/documents/catering_requests/$(reqId)).data, truckId)) ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(reqId)) &&
+          get(/databases/$(database)/documents/cateringRequests/$(reqId)).data.get('status', '') in ['cancellation_pending', 'CANCELLATION_REQUESTED'] &&
+          isAssignedTruckIdOnRequest(get(/databases/$(database)/documents/cateringRequests/$(reqId)).data, truckId))
+      );
+    }
+
+    function isPendingCancellationRequest(reqId) {
+      return isValidId(reqId) && (
+        (exists(/databases/$(database)/documents/catering_requests/$(reqId)) &&
+          get(/databases/$(database)/documents/catering_requests/$(reqId)).data.get('status', '') in ['cancellation_pending', 'CANCELLATION_REQUESTED']) ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(reqId)) &&
+          get(/databases/$(database)/documents/cateringRequests/$(reqId)).data.get('status', '') in ['cancellation_pending', 'CANCELLATION_REQUESTED'])
+      );
+    }
+
+    function isSafeSelfLikeToggle() {
+      let oldLikes = existing().get('likedBy', []);
+      let newLikes = incoming().get('likedBy', []);
+      let oldCount = existing().get('likesCount', 0);
+      let newCount = incoming().get('likesCount', 0);
+      return incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedBy', 'updatedAt']) &&
+        newLikes is list &&
+        newLikes.size() <= 500 &&
+        newCount is number &&
+        newCount >= 0 &&
+        (
+          (!(request.auth.uid in oldLikes) &&
+            (request.auth.uid in newLikes) &&
+            newLikes.hasAll(oldLikes) &&
+            newLikes.size() == oldLikes.size() + 1 &&
+            newCount == oldCount + 1) ||
+          ((request.auth.uid in oldLikes) &&
+            !(request.auth.uid in newLikes) &&
+            oldLikes.hasAll(newLikes) &&
+            newLikes.size() == oldLikes.size() - 1 &&
+            newCount == (oldCount > 0 ? oldCount - 1 : 0))
+        );
+    }
+
+    function isValidRfpBookingRequest(data) {
+      return data.keys().size() <= 45 &&
+        data.get('requestType', '') == 'rfp_catering_inquiry' &&
+        data.get('truckId', '') == 'multi_truck_network' &&
+        data.get('locationId', '') == 'client_specified_venue' &&
+        data.get('status', '') == 'pending' &&
+        data.get('parkingLocationNumber', null) == null &&
+        isValidString(data.get('organizerName', ''), 1, 150) &&
+        isValidString(data.get('organizerEmail', ''), 3, 255) &&
+        isOptionalString(data, 'eventAddress', 400) &&
+        isOptionalNumber(data, 'headcount', 1, 500000) &&
+        isOptionalNumber(data, 'budgetAmount', 0, 10000000) &&
+        isOptionalString(data, 'specialRequests', 3000);
+    }
+
+    function isValidQrDirectLead(data) {
+      return data.keys().size() <= 25 &&
+        data.get('leadSource', '') == 'qr_scan' &&
+        data.get('status', '') == 'NEW_LEAD' &&
+        isValidId(data.get('truckId', '')) &&
+        exists(/databases/$(database)/documents/trucks/$(data.truckId)) &&
+        isValidString(data.get('clientName', ''), 1, 150) &&
+        isValidString(data.get('clientEmail', ''), 3, 255) &&
+        isValidString(data.get('eventLocation', ''), 1, 400) &&
+        isOptionalString(data, 'clientPhone', 40) &&
+        isOptionalString(data, 'eventDate', 32) &&
+        isOptionalString(data, 'eventType', 120) &&
+        isOptionalString(data, 'internalNotes', 3000) &&
+        isOptionalNumber(data, 'guestCount', 1, 500000) &&
+        isOptionalNumber(data, 'budgetEstimate', 0, 10000000);
+    }
+
+    function isValidQrScan(data) {
+      return data.keys().size() <= 25 &&
+        isValidId(data.get('truckId', '')) &&
+        exists(/databases/$(database)/documents/trucks/$(data.truckId)) &&
+        isOptionalString(data, 'truckName', 150) &&
+        (!('presetType' in data) || data.presetType in ['menu', 'review', 'catering', 'custom']) &&
+        isOptionalString(data, 'posterId', 128) &&
+        isOptionalString(data, 'posterTitle', 200) &&
+        isOptionalString(data, 'locationId', 128) &&
+        isOptionalString(data, 'locationName', 200) &&
+        isOptionalNumber(data, 'latitude', -90, 90) &&
+        isOptionalNumber(data, 'longitude', -180, 180) &&
+        isOptionalString(data, 'geoSource', 64) &&
+        isOptionalString(data, 'geoMode', 64) &&
+        isOptionalString(data, 'deviceType', 64) &&
+        isOptionalString(data, 'browser', 64) &&
+        isOptionalString(data, 'referrer', 500) &&
+        isOptionalString(data, 'timestamp', 64);
+    }
+
+    function isMonotonicScanIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['totalScans', 'lastScannedAt', 'updatedAt']) &&
+        incoming().totalScans is number &&
+        incoming().totalScans == existing().get('totalScans', 0) + 1 &&
+        isOptionalString(incoming(), 'lastScannedAt', 64) &&
+        isOptionalString(incoming(), 'updatedAt', 64);
+    }
+
+    // =========================================================================
+    // 4. USER PROFILES, OWNERS & FOODIE ACCOUNTS (STRICT PII ISOLATION)
+    // =========================================================================
+    match /owners/{ownerId} {
+      allow get: if isValidId(ownerId) && (isOwner(ownerId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(ownerId) && isSignedIn() && isValidOwnerProfile(incoming(), ownerId) && (
+        isSuperAdmin() ||
+        (isOwner(ownerId) && isNonPrivilegedOwnerCreate(incoming()))
+      );
+      allow update: if isValidId(ownerId) && isSignedIn() && isValidOwnerProfile(incoming(), ownerId) && (
+        isSuperAdmin() ||
+        (isOwner(ownerId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'firstName', 'lastName', 'phone', 'photoURL',
+            'email', 'foodiePreferences', 'squareConfig',
+            'cateringOrderIds', 'clientAccessTokens', 'updatedAt', 'lastLoginAt'
+          ]) &&
+          incoming().get('role', existing().get('role', 'foodie')) == existing().get('role', 'foodie') &&
+          incoming().get('isAdmin', false) == existing().get('isAdmin', false) &&
+          incoming().get('isPro', false) == existing().get('isPro', false) &&
+          incoming().get('isProMember', false) == existing().get('isProMember', false) &&
+          incoming().get('isSuspended', false) == existing().get('isSuspended', false))
+      );
+      allow delete: if isValidId(ownerId) && isSuperAdmin();
+
+      // Master Gate: Private API/Reputation configs belong strictly to the owner or Super Admin
+      match /private_configs/{configId} {
+        allow get: if isValidId(ownerId) && isValidId(configId) && (isOwner(ownerId) || isSuperAdmin());
+        allow list: if isValidId(ownerId) && (isOwner(ownerId) || isSuperAdmin());
+        allow create, update: if isValidId(ownerId) && isValidId(configId) &&
+          isValidConfigPayload(incoming()) &&
+          (isOwner(ownerId) || isSuperAdmin());
+        allow delete: if isValidId(ownerId) && isValidId(configId) && (isOwner(ownerId) || isSuperAdmin());
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isValidOwnerProfile(incoming(), userId) && (
+        isSuperAdmin() ||
+        (isOwner(userId) && isNonPrivilegedOwnerCreate(incoming()))
+      );
+      allow update: if isValidId(userId) && isSignedIn() && isValidOwnerProfile(incoming(), userId) && (
+        isSuperAdmin() ||
+        (isOwner(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'firstName', 'lastName', 'phone', 'photoURL',
+            'email', 'foodiePreferences', 'cateringDraft', 'gpsCache',
+            'lastKnownLat', 'lastKnownLng', 'lastKnownCity', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /foodie_users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(userId) && isSignedIn() &&
+        isValidOwnerProfile(incoming(), userId) &&
+        (isSuperAdmin() || (isOwner(userId) && isNonPrivilegedOwnerCreate(incoming())));
+      allow update: if isValidId(userId) && isSignedIn() &&
+        isValidOwnerProfile(incoming(), userId) && (
+          isSuperAdmin() ||
+          (isOwner(userId) &&
+            isNonPrivilegedOwnerCreate(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'firstName', 'lastName', 'phone', 'photoURL',
+              'email', 'foodiePreferences', 'cateringOrderIds',
+              'clientAccessTokens', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /hosts/{hostId} {
+      allow get: if isValidId(hostId) && (
+        isOwner(hostId) ||
+        (isSignedIn() && existing().get('userId', '') == request.auth.uid) ||
+        isSuperAdmin()
+      );
+      allow list: if isSignedIn() && (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow create: if isValidId(hostId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        isOwner(hostId) ||
+        incoming().get('userId', '') == request.auth.uid
+      );
+      allow update: if isValidId(hostId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        isOwner(hostId) ||
+        (existing().get('userId', '') == request.auth.uid &&
+          incoming().get('userId', existing().get('userId', '')) == existing().get('userId', ''))
+      );
+      allow delete: if isValidId(hostId) && (isOwner(hostId) || isSuperAdmin());
+    }
+
+    match /user_dashboard_arrangements/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(userId) && isValidConfigPayload(incoming()) &&
+        (isOwner(userId) || isSuperAdmin());
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    match /favorites/{favoriteId} {
+      allow get: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow create: if isValidLongId(favoriteId) && isSignedIn() &&
+        incoming().get('userId', '') == request.auth.uid &&
+        isValidId(incoming().get('truckId', '')) &&
+        incoming().keys().size() <= 15;
+      allow update: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin()) &&
+        incoming().get('userId', '') == existing().get('userId', '') &&
+        incoming().keys().size() <= 15;
+      allow delete: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+    }
+
+    match /userFavorites/{favoriteId} {
+      allow get: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow create: if isValidLongId(favoriteId) && isSignedIn() &&
+        incoming().get('userId', '') == request.auth.uid &&
+        isValidId(incoming().get('truckId', '')) &&
+        incoming().keys().size() <= 15;
+      allow update: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin()) &&
+        incoming().get('userId', '') == existing().get('userId', '') &&
+        incoming().keys().size() <= 15;
+      allow delete: if isValidLongId(favoriteId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+    }
+
+    match /foodie_trading_cards/{cardId} {
+      allow get: if isValidId(cardId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+      allow create: if isValidId(cardId) && isSignedIn() && isValidTradingCard(incoming()) &&
+        (incoming().userId == request.auth.uid || isSuperAdmin());
+      allow update: if isValidId(cardId) && isSignedIn() && isValidTradingCard(incoming()) && (
+        isSuperAdmin() ||
+        (existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().truckId == existing().truckId)
+      );
+      allow delete: if isValidId(cardId) && isSignedIn() &&
+        (existing().get('userId', '') == request.auth.uid || isSuperAdmin());
+    }
+
+    // =========================================================================
+    // 5. PUBLIC MARKETPLACE CATALOG (TRUCKS, LOCATIONS, MENUS, SCHEDULES, REVIEWS)
+    // =========================================================================
+    match /trucks/{truckId} {
+      allow get: if isValidId(truckId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(truckId) && isSignedIn() && isValidTruck(incoming()) && (
+        isSuperAdmin() ||
+        incoming().get('ownerId', '') == request.auth.uid
+      );
+      allow update: if isValidId(truckId) && isSignedIn() && isValidTruck(incoming()) && (
+        isSuperAdmin() ||
+        (existing().get('ownerId', '') == request.auth.uid &&
+          incoming().get('ownerId', '') == existing().get('ownerId', '')) ||
+        // Tier 2: Bounded review rating aggregate sync by signed-in reviewer (delta +/-1 only)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'reviewCount', 'updatedAt']) &&
+          incoming().get('rating', 0) is number &&
+          incoming().get('rating', 0) >= 0 &&
+          incoming().get('rating', 0) <= 5 &&
+          incoming().get('reviewCount', 0) is number &&
+          incoming().get('reviewCount', 0) >= existing().get('reviewCount', 0) - 1 &&
+          incoming().get('reviewCount', 0) <= existing().get('reviewCount', 0) + 1)
+      );
+      allow delete: if isValidId(truckId) && isSignedIn() &&
+        (existing().get('ownerId', '') == request.auth.uid || isSuperAdmin());
+
+      // Subcollection: Truck Reviews (Master Gate verifies parent truck exists)
+      match /reviews/{reviewId} {
+        allow get: if isValidId(truckId) && isValidId(reviewId);
+        allow list: if isValidId(truckId);
+        allow create: if isValidId(truckId) && isValidId(reviewId) && isSignedIn() &&
+          isValidReview(incoming()) &&
+          incoming().truckId == truckId &&
+          exists(/databases/$(database)/documents/trucks/$(truckId)) &&
+          (incoming().userId == request.auth.uid || isSuperAdmin());
+        allow update: if isValidId(truckId) && isValidId(reviewId) && isSignedIn() &&
+          isValidReview(incoming()) &&
+          (existing().userId == request.auth.uid || isSuperAdmin()) &&
+          incoming().userId == existing().userId &&
+          incoming().truckId == existing().truckId;
+        allow delete: if isValidId(truckId) && isValidId(reviewId) && isSignedIn() &&
+          (existing().userId == request.auth.uid || isTruckOwner(truckId) || isSuperAdmin());
+      }
+
+      // Subcollection: Private Truck Settings (Master Gate: strictly owner or Super Admin)
+      match /privateSettings/{settingId} {
+        allow get: if isValidId(truckId) && isValidId(settingId) && (isTruckOwner(truckId) || isSuperAdmin());
+        allow list: if isValidId(truckId) && (isTruckOwner(truckId) || isSuperAdmin());
+        allow create, update: if isValidId(truckId) && isValidId(settingId) &&
+          isValidConfigPayload(incoming()) &&
+          (isTruckOwner(truckId) || isSuperAdmin());
+        allow delete: if isValidId(truckId) && isValidId(settingId) && (isTruckOwner(truckId) || isSuperAdmin());
+      }
+    }
+
+    match /locations/{locationId} {
+      allow get: if isValidId(locationId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(locationId) && isValidLocation(incoming()) &&
+        (isSuperAdmin() || isLocationAdminRole());
+      allow update: if isValidId(locationId) && isValidLocation(incoming()) &&
+        (isLocationManager(locationId) || isSuperAdmin());
+      allow delete: if isValidId(locationId) && (isLocationManager(locationId) || isSuperAdmin());
+    }
+
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(itemId) && isValidMenuItem(incoming()) &&
+        (isTruckOwner(incoming().truckId) || isSuperAdmin());
+      allow update: if isValidId(itemId) && isValidMenuItem(incoming()) &&
+        (isTruckOwner(existing().truckId) || isSuperAdmin()) &&
+        incoming().truckId == existing().truckId;
+      allow delete: if isValidId(itemId) &&
+        (isTruckOwner(existing().truckId) || isSuperAdmin());
+    }
+
+    match /schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(scheduleId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(incoming().get('truckId', '')) ||
+        isLocationManager(incoming().get('locationId', ''))
+      );
+      allow update: if isValidId(scheduleId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow delete: if isValidId(scheduleId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(bookingId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(incoming().get('truckId', '')) ||
+        isLocationManager(incoming().get('locationId', ''))
+      );
+      allow update: if isValidId(bookingId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow delete: if isValidId(bookingId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+    }
+
+    match /truck_schedule/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(docId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(incoming().get('truckId', '')) ||
+        isLocationManager(incoming().get('locationId', ''))
+      );
+      allow update: if isValidId(docId) && isSignedIn() && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        ((isTruckOwner(existing().get('truckId', '')) ||
+          isLocationManager(existing().get('locationId', ''))) &&
+          incoming().get('truckId', '') == existing().get('truckId', '') &&
+          incoming().get('locationId', '') == existing().get('locationId', ''))
+      );
+      allow delete: if isValidId(docId) && (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+    }
+
+    match /shift_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(scheduleId) && isValidScheduleOrBooking(incoming()) &&
+        (isLocationManager(incoming().get('locationId', '')) || isSuperAdmin());
+      allow update: if isValidId(scheduleId) && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isLocationManager(existing().get('locationId', '')) ||
+        // Tier 2: Truck owner booking an available shift spot
+        (isTruckOwnerRole() &&
+          existing().get('status', '') == 'available' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isAvailable', 'bookedByTruckId', 'updatedAt']))
+      );
+      allow delete: if isValidId(scheduleId) &&
+        (isLocationManager(existing().get('locationId', '')) || isSuperAdmin());
+    }
+
+    match /shifts/{shiftId} {
+      allow get: if isValidId(shiftId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow create: if isValidId(shiftId) && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        isLocationManager(incoming().get('locationId', '')) ||
+        isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(shiftId) && isValidScheduleOrBooking(incoming()) && (
+        isSuperAdmin() ||
+        ((isLocationManager(existing().get('locationId', '')) ||
+          isTruckOwner(existing().get('truckId', ''))) &&
+          incoming().get('truckId', '') == existing().get('truckId', '') &&
+          incoming().get('locationId', '') == existing().get('locationId', ''))
+      );
+      allow delete: if isValidId(shiftId) &&
+        (isLocationManager(existing().get('locationId', '')) || isSuperAdmin());
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(reviewId) && isValidReview(incoming()) &&
+        exists(/databases/$(database)/documents/trucks/$(incoming().truckId)) && (
+          (isSignedIn() && (incoming().userId == request.auth.uid || isSuperAdmin())) ||
+          // Public QR Review Check-In (always queued as pending_approval for owner moderation)
+          (incoming().get('source', '') == 'qr_scan' &&
+            incoming().get('moderationStatus', '') == 'pending_approval' &&
+            incoming().userId.matches('^qr_guest_[a-zA-Z0-9_\\-]+$'))
+        );
+      allow update: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming()) && (
+        isSuperAdmin() ||
+        (existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().truckId == existing().truckId)
+      );
+      allow delete: if isValidId(reviewId) && isSignedIn() && (
+        existing().userId == request.auth.uid ||
+        isTruckOwner(existing().truckId) ||
+        isSuperAdmin()
+      );
+    }
+
+    match /posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() ||
+        isTruckOwner(incoming().truckId) ||
+        incoming().get('ownerId', '') == request.auth.uid
+      );
+      allow update: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() ||
+        ((isTruckOwner(existing().truckId) || existing().get('ownerId', '') == request.auth.uid) &&
+          incoming().truckId == existing().truckId) ||
+        // Tier 2: Strict self-only like toggle (+/-1 and own UID only)
+        isSafeSelfLikeToggle()
+      );
+      allow delete: if isValidId(postId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().truckId) ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+    }
+
+    match /socialPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() || isTruckOwner(incoming().truckId)
+      );
+      allow update: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().truckId) && incoming().truckId == existing().truckId) ||
+        isSafeSelfLikeToggle()
+      );
+      allow delete: if isValidId(postId) && (isSuperAdmin() || isTruckOwner(existing().truckId));
+    }
+
+    match /social_posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(postId) && isSignedIn() && isValidSocialPost(incoming()) && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().get('truckId', '')) &&
+          incoming().get('truckId', '') == existing().get('truckId', ''))
+      );
+      allow delete: if isValidId(postId) && (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+    }
+
+    // =========================================================================
+    // 6. SPOT FEES, LOCATION RATES, BOOKING REQUESTS & APPLICATIONS
+    // =========================================================================
+    match /spot_fees/{locationId} {
+      allow get: if isValidId(locationId);
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(locationId) && isValidConfigPayload(incoming()) &&
+        (isLocationManager(locationId) || isSuperAdmin());
+      allow delete: if isValidId(locationId) && (isLocationManager(locationId) || isSuperAdmin());
+    }
+
+    match /location_settings/{locationId} {
+      allow get: if isValidId(locationId);
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(locationId) && isValidConfigPayload(incoming()) &&
+        (isLocationManager(locationId) || isSuperAdmin());
+      allow delete: if isValidId(locationId) && (isLocationManager(locationId) || isSuperAdmin());
+    }
+
+    match /location_rates/{locationId} {
+      allow get: if isValidId(locationId);
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(locationId) && isValidConfigPayload(incoming()) &&
+        (isLocationManager(locationId) || isSuperAdmin());
+      allow delete: if isValidId(locationId) && (isLocationManager(locationId) || isSuperAdmin());
+    }
+
+    match /booking_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', '')) ||
+        (existing().get('status', '') in ['approved', 'confirmed'] &&
+          existing().get('requestType', '') != 'rfp_catering_inquiry')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', '')) ||
+        (existing().get('status', '') in ['approved', 'confirmed'] &&
+          existing().get('requestType', '') != 'rfp_catering_inquiry')
+      );
+      allow create: if isValidId(requestId) && (
+        (isSignedIn() && isValidBookingRequest(incoming()) && (
+          isSuperAdmin() ||
+          (isTruckOwner(incoming().truckId) &&
+            incoming().get('ownerId', request.auth.uid) == request.auth.uid &&
+            incoming().get('status', 'pending') == 'pending')
+        )) ||
+        // Validated public or authenticated catering RFP queue entry
+        isValidRfpBookingRequest(incoming())
+      );
+      allow update: if isValidId(requestId) && isSignedIn() && isValidBookingRequest(incoming()) && (
+        isSuperAdmin() ||
+        isLocationManager(existing().locationId) ||
+        // Tier 2: Truck owner may only cancel or edit notes on their own pending request
+        (isTruckOwner(existing().truckId) &&
+          existing().get('status', '') == 'pending' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) &&
+          incoming().get('status', 'pending') in ['pending', 'cancelled'])
+      );
+      allow delete: if isValidId(requestId) && (
+        isSuperAdmin() ||
+        isLocationManager(existing().locationId) ||
+        (isTruckOwner(existing().truckId) && existing().get('status', '') in ['pending', 'cancelled'])
+      );
+    }
+
+    match /location_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('applicantUid', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'contactEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('applicantUid', '') == request.auth.uid
+      );
+      allow create: if isValidId(applicationId) && isSignedIn() &&
+        incoming().get('status', 'pending') == 'pending' &&
+        isOptionalString(incoming(), 'name', 150) &&
+        isOptionalString(incoming(), 'address', 300) &&
+        isOptionalString(incoming(), 'contactEmail', 255) &&
+        incoming().keys().size() <= 45;
+      allow update, delete: if isValidId(applicationId) && isSuperAdmin();
+    }
+
+    match /location_manager_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isLocationManager(existing().get('locationId', '')) ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isLocationManager(existing().get('locationId', '')) ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow create: if isValidId(inviteId) && isValidConfigPayload(incoming()) &&
+        (isLocationManager(incoming().get('locationId', '')) || isSuperAdmin());
+      allow update: if isValidId(inviteId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        isLocationManager(existing().get('locationId', '')) ||
+        // Tier 2: Invited user redeeming their matching invite code
+        (matchesVerifiedEmail(existing(), 'email') &&
+          existing().get('status', 'pending') == 'pending' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'redeemedByUid', 'redeemedAt', 'updatedAt']) &&
+          incoming().get('redeemedByUid', '') == request.auth.uid)
+      );
+      allow delete: if isValidId(inviteId) &&
+        (isLocationManager(existing().get('locationId', '')) || isSuperAdmin());
+    }
+
+    match /ghost_claim_requests/{claimId} {
+      allow get: if isValidId(claimId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('claimantUid', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('claimantUid', '') == request.auth.uid
+      );
+      allow create: if isValidId(claimId) && isSignedIn() &&
+        incoming().get('claimantUid', '') == request.auth.uid &&
+        incoming().get('status', 'pending') == 'pending' &&
+        incoming().keys().size() <= 35;
+      allow update: if isValidId(claimId) && isSuperAdmin();
+      allow delete: if isValidId(claimId) && (
+        isSuperAdmin() ||
+        (isSignedIn() && existing().get('claimantUid', '') == request.auth.uid && existing().get('status', '') == 'pending')
+      );
+    }
+
+    match /truck_booking_history/{historyId} {
+      allow get: if isValidId(historyId);
+      allow list: if resource.data.get('isDeleted', false) != true || isSuperAdmin();
+      allow create: if isValidId(historyId) && isSignedIn() &&
+        isValidConfigPayload(incoming()) &&
+        (isSuperAdmin() || isTruckOwner(incoming().get('truckId', '')) || isLocationManager(incoming().get('locationId', '')));
+      allow update: if isValidId(historyId) && isSignedIn() &&
+        isValidConfigPayload(incoming()) && (
+          isSuperAdmin() ||
+          ((isTruckOwner(existing().get('truckId', '')) || isLocationManager(existing().get('locationId', ''))) &&
+            incoming().get('truckId', '') == existing().get('truckId', ''))
+        );
+      allow delete: if isValidId(historyId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 7. FINANCIAL LEDGERS, BILLING, STRIPE VAULT & POS (STRICTLY PRIVATE)
+    // =========================================================================
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        existing().get('managerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        isLocationManager(existing().get('locationId', ''))
+      );
+      allow create: if isValidId(transactionId) && isSignedIn() && isValidTransaction(incoming()) && (
+        isSuperAdmin() ||
+        ((isLocationManager(incoming().get('locationId', '')) ||
+          isTruckOwner(incoming().get('truckId', ''))) &&
+          incoming().get('status', 'unpaid') in ['unpaid', 'processing'])
+      );
+      allow update: if isValidId(transactionId) && isSignedIn() && isValidTransaction(incoming()) && (
+        isSuperAdmin() ||
+        (existing().get('status', '') != 'paid' &&
+          !(incoming().get('status', '') in ['paid', 'refunded']) &&
+          incoming().get('amountCharged', 0) == existing().get('amountCharged', 0) &&
+          incoming().get('truckId', '') == existing().get('truckId', '') &&
+          (isLocationManager(existing().get('locationId', '')) || isTruckOwner(existing().get('truckId', ''))))
+      );
+      allow delete: if isValidId(transactionId) && isSuperAdmin();
+    }
+
+    match /location_balances/{balanceId} {
+      allow get: if isValidId(balanceId) && (isLocationManager(balanceId) || isSuperAdmin());
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('managerId', '') == request.auth.uid
+      );
+      allow create, update, delete: if isValidId(balanceId) && isSuperAdmin();
+    }
+
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('managerId', '') == request.auth.uid ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('managerId', '') == request.auth.uid ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create, update, delete: if isValidId(payoutId) && isSuperAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow get: if isValidId(saleId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(saleId) && isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))
+      ) && isOptionalNumber(incoming(), 'amount', 0, 10000000);
+      allow update: if isValidId(saleId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().get('truckId', '')) &&
+          incoming().get('truckId', '') == existing().get('truckId', ''))
+      ) && isOptionalNumber(incoming(), 'amount', 0, 10000000);
+      allow delete: if isValidId(saleId) && isSuperAdmin();
+    }
+
+    match /truck_billing_profiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isOwner(profileId) ||
+        isTruckOwner(profileId) ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create: if isValidId(profileId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        isOwner(profileId) ||
+        isTruckOwner(profileId) ||
+        incoming().get('ownerId', '') == request.auth.uid
+      );
+      allow update: if isValidId(profileId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        ((isOwner(profileId) ||
+          isTruckOwner(profileId) ||
+          existing().get('ownerId', '') == request.auth.uid) &&
+          incoming().get('ownerId', existing().get('ownerId', '')) == existing().get('ownerId', ''))
+      );
+      allow delete: if isValidId(profileId) && isSuperAdmin();
+    }
+
+    match /truck_stripe_accounts/{accountId} {
+      allow get: if isValidId(accountId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isOwner(accountId) ||
+        isTruckOwner(accountId) ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create, update: if isValidId(accountId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() || isOwner(accountId) || isTruckOwner(accountId)
+      );
+      allow delete: if isValidId(accountId) && isSuperAdmin();
+    }
+
+    match /truck_payout_accounts/{accountId} {
+      allow get: if isValidId(accountId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isOwner(accountId) ||
+        isTruckOwner(accountId) ||
+        existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create, update: if isValidId(accountId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() || isOwner(accountId) || isTruckOwner(accountId)
+      );
+      allow delete: if isValidId(accountId) && isSuperAdmin();
+    }
+
+    match /stripe_payout_records/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create, update, delete: if isValidId(payoutId) && isSuperAdmin();
+    }
+
+    match /invoice_tax_overrides/{overrideId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(overrideId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 8. CATERING RFPS, BIDS, INVOICES, PACKAGES, CHANGE ORDERS & MANUAL CRM
+    // =========================================================================
+    match /cateringRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        (isVerifiedEmail() && isVendorOrAdmin() && existing().get('status', '') in [
+          'DISPATCHED', 'BIDDING_OPEN', 'AWARDED', 'CLOSED',
+          'cancellation_pending', 'CANCELLATION_REQUESTED', 'CANCELLED', 'cancelled_with_fee'
+        ])
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        (isVerifiedEmail() && isVendorOrAdmin() && existing().get('status', '') in [
+          'DISPATCHED', 'BIDDING_OPEN', 'AWARDED', 'CLOSED',
+          'cancellation_pending', 'CANCELLATION_REQUESTED', 'CANCELLED', 'cancelled_with_fee'
+        ])
+      );
+      allow create: if isValidId(requestId) &&
+        isValidCateringRequest(incoming()) &&
+        isValidGuestCateringCreate(incoming());
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        isValidCateringRequest(incoming()) && (
+          isSuperAdmin() ||
+          incoming().get('status', 'PENDING') in ['PENDING', 'DISPATCHED', 'BIDDING_OPEN']
+        );
+      allow update: if isValidId(requestId) && isValidCateringRequest(incoming()) && (
+        (isSignedIn() && (
+          isSuperAdmin() ||
+          // Tier 1: Authenticated client updating own active request (cannot forge vendor resolution or tamper with token)
+          isValidClientCateringUpdate() ||
+          // Tier 2: Vendor updating bid counter only; strictly cannot shortcut status to AWARDED/CLOSED
+          (isVerifiedEmail() && isVendorOrAdmin() &&
+            existing().get('status', '') in ['DISPATCHED', 'BIDDING_OPEN'] &&
+            incoming().get('status', '') in ['DISPATCHED', 'BIDDING_OPEN'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['bidsCount', 'status', 'updatedAt'])) ||
+          // Tier 2b: Assigned/dispatched truck owner resolving a pending host cancellation request
+          isValidVendorCancellationResolution() ||
+          // Tier 3: One-time post-submission account claim with secret clientAccessToken proof
+          canClaimGuestCateringRequest()
+        )) ||
+        // Tier 4: Magic-link host cancellation request with secret clientAccessToken proof
+        isValidClientTokenCancellationRequest()
+      );
+      allow delete: if isValidId(requestId) && isSuperAdmin();
+    }
+
+    match /catering_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        (isVerifiedEmail() && isVendorOrAdmin() && existing().get('status', '') in [
+          'DISPATCHED', 'BIDDING_OPEN', 'AWARDED', 'CLOSED',
+          'cancellation_pending', 'CANCELLATION_REQUESTED', 'CANCELLED', 'cancelled_with_fee'
+        ])
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        (isVerifiedEmail() && isVendorOrAdmin() && existing().get('status', '') in [
+          'DISPATCHED', 'BIDDING_OPEN', 'AWARDED', 'CLOSED',
+          'cancellation_pending', 'CANCELLATION_REQUESTED', 'CANCELLED', 'cancelled_with_fee'
+        ])
+      );
+      allow create: if isValidId(requestId) &&
+        isValidCateringRequest(incoming()) &&
+        isValidGuestCateringCreate(incoming());
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        isValidCateringRequest(incoming()) && (
+          isSuperAdmin() ||
+          incoming().get('status', 'PENDING') in ['PENDING', 'DISPATCHED', 'BIDDING_OPEN']
+        );
+      allow update: if isValidId(requestId) && isValidCateringRequest(incoming()) && (
+        (isSignedIn() && (
+          isSuperAdmin() ||
+          // Tier 1: Authenticated client updating own active request (cannot forge vendor resolution or tamper with token)
+          isValidClientCateringUpdate() ||
+          (isVerifiedEmail() && isVendorOrAdmin() &&
+            existing().get('status', '') in ['DISPATCHED', 'BIDDING_OPEN'] &&
+            incoming().get('status', '') in ['DISPATCHED', 'BIDDING_OPEN'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['bidsCount', 'status', 'updatedAt'])) ||
+          // Tier 2b: Assigned/dispatched truck owner resolving a pending host cancellation request
+          isValidVendorCancellationResolution() ||
+          // Tier 3: One-time post-submission account claim with secret clientAccessToken proof
+          canClaimGuestCateringRequest()
+        )) ||
+        // Tier 4: Magic-link host cancellation request with secret clientAccessToken proof
+        isValidClientTokenCancellationRequest()
+      );
+      allow delete: if isValidId(requestId) && isSuperAdmin();
+    }
+
+    match /cateringDispatches/{dispatchId} {
+      allow get: if isValidId(dispatchId) && isSignedIn() && (isVendorOrAdmin() || isSuperAdmin());
+      allow list: if isSignedIn() && (isVendorOrAdmin() || isSuperAdmin());
+      allow create: if isValidId(dispatchId) && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        isVendorOrAdmin() ||
+        (incoming().get('status', '') == 'ACTIVE' &&
+          incoming().keys().size() <= 15 &&
+          isValidId(incoming().get('requestId', '')) &&
+          isValidId(incoming().get('truckId', '')) &&
+          exists(/databases/$(database)/documents/catering_requests/$(incoming().requestId)) &&
+          exists(/databases/$(database)/documents/trucks/$(incoming().truckId)))
+      );
+      allow update: if isValidId(dispatchId) && isSignedIn() &&
+        isValidConfigPayload(incoming()) && (
+          isSuperAdmin() ||
+          (isTruckOwner(existing().get('truckId', '')) &&
+            incoming().get('truckId', '') == existing().get('truckId', '') &&
+            incoming().get('requestId', '') == existing().get('requestId', ''))
+        );
+      allow delete: if isValidId(dispatchId) && isSuperAdmin();
+    }
+
+    match /cateringBids/{bidId} {
+      allow get: if isValidId(bidId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('vendorOwnerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+          matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail'))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('vendorOwnerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow create: if isValidId(bidId) && isSignedIn() && isValidCateringBid(incoming()) && (
+        isSuperAdmin() ||
+        (isTruckOwner(incoming().truckId) &&
+          incoming().get('vendorOwnerId', request.auth.uid) == request.auth.uid &&
+          incoming().get('status', 'DRAFT') in ['DRAFT', 'SUBMITTED'])
+      );
+      allow update: if isValidId(bidId) && isSignedIn() && isValidCateringBid(incoming()) && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().truckId) &&
+          existing().get('status', '') in ['DRAFT', 'SUBMITTED'] &&
+          incoming().truckId == existing().truckId &&
+          incoming().requestId == existing().requestId) ||
+        // Tier 2: Client awarding or rejecting a submitted bid
+        (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+          matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail') &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          incoming().status in ['SELECTED', 'REJECTED'])
+      );
+      allow delete: if isValidId(bidId) && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().truckId) && existing().get('status', '') in ['DRAFT', 'WITHDRAWN'])
+      );
+    }
+
+    match /cateringMenuPackages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if resource.data.get('isActive', true) == true || isVendorOrAdmin() || isSuperAdmin();
+      allow create: if isValidId(packageId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(packageId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(packageId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /catering_packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if resource.data.get('isActive', true) == true || isVendorOrAdmin() || isSuperAdmin();
+      allow create: if isValidId(packageId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(packageId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(packageId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /cateringInvoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(invoiceId) && isSignedIn() && isValidCateringInvoice(incoming()) && (
+        isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(invoiceId) && isSignedIn() && isValidCateringInvoice(incoming()) && (
+        isSuperAdmin() ||
+        // Terminal state lock: PAID_IN_FULL and VOID invoices cannot be altered by non-admins; truckId immutable
+        (!(existing().get('status', '') in ['PAID_IN_FULL', 'VOID']) &&
+          isTruckOwner(existing().get('truckId', '')) &&
+          incoming().get('truckId', '') == existing().get('truckId', ''))
+      );
+      allow delete: if isValidId(invoiceId) && isSuperAdmin();
+    }
+
+    match /catering_invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(invoiceId) && isSignedIn() && isValidCateringInvoice(incoming()) && (
+        isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(invoiceId) && isSignedIn() && isValidCateringInvoice(incoming()) && (
+        isSuperAdmin() ||
+        (!(existing().get('status', '') in ['PAID_IN_FULL', 'VOID']) &&
+          isTruckOwner(existing().get('truckId', '')) &&
+          incoming().get('truckId', '') == existing().get('truckId', ''))
+      );
+      allow delete: if isValidId(invoiceId) && isSuperAdmin();
+    }
+
+    match /cateringChangeOrders/{changeOrderId} {
+      allow get: if isValidId(changeOrderId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'clientReviewerEmail') ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+          matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail'))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        matchesVerifiedEmail(existing(), 'clientReviewerEmail') ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(changeOrderId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))) &&
+        incoming().get('status', 'PENDING_CLIENT_APPROVAL') == 'PENDING_CLIENT_APPROVAL';
+      allow update: if isValidId(changeOrderId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        // Terminal state lock: approved/rejected change orders are immutable to non-admins
+        (existing().get('status', '') == 'PENDING_CLIENT_APPROVAL' && (
+          (isTruckOwner(existing().get('truckId', '')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'explanationNotes', 'updatedAt']) &&
+            incoming().status in ['PENDING_CLIENT_APPROVAL', 'WITHDRAWN_BY_VENDOR']) ||
+          (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+            matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientReviewedAt', 'clientReviewNotes', 'clientReviewerEmail', 'updatedAt']) &&
+            incoming().status in ['CLIENT_APPROVED', 'CLIENT_REJECTED'])
+        ))
+      );
+      allow delete: if isValidId(changeOrderId) && isSuperAdmin();
+    }
+
+    match /cateringRFPMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+          matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail'))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) &&
+        (incoming().get('senderId', '') == request.auth.uid || isSuperAdmin());
+      allow update: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) && (
+        isSuperAdmin() ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) && (
+          existing().get('senderId', '') == request.auth.uid ||
+          isTruckOwner(existing().get('truckId', '')) ||
+          (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+            matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail'))
+        ))
+      );
+      allow delete: if isValidId(messageId) && isSuperAdmin();
+    }
+
+    match /catering_rfp_messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) &&
+        (incoming().get('senderId', '') == request.auth.uid || isSuperAdmin());
+      allow update: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) && (
+        isSuperAdmin() ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) && (
+          existing().get('senderId', '') == request.auth.uid ||
+          isTruckOwner(existing().get('truckId', '')) ||
+          (exists(/databases/$(database)/documents/cateringRequests/$(existing().requestId)) &&
+            matchesVerifiedEmail(get(/databases/$(database)/documents/cateringRequests/$(existing().requestId)).data, 'clientEmail'))
+        ))
+      );
+      allow delete: if isValidId(messageId) && isSuperAdmin();
+    }
+
+    match /cateringInvoiceTemplates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn() &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidId(templateId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(templateId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(templateId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /feeDiscountPresets/{presetId} {
+      allow get: if isValidId(presetId) && isSignedIn() &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidId(presetId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(presetId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(presetId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /catering_events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (isVerifiedEmail() && isVendorOrAdmin()) ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        (isVerifiedEmail() && isVendorOrAdmin()) ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        existing().get('clientUserId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow create: if isValidId(eventId) && isValidCateringEvent(incoming()) && (
+        isSuperAdmin() ||
+        // Assigned truck owner creating fallback consensus doc during resolution
+        (isSignedIn() && isVerifiedEmail() && isVendorOrAdmin() &&
+          isTruckOwner(incoming().get('lastActingVendorId', incoming().get('truckId', ''))) &&
+          (
+            (exists(/databases/$(database)/documents/catering_requests/$(eventId)) &&
+              isAssignedTruckIdOnRequest(
+                get(/databases/$(database)/documents/catering_requests/$(eventId)).data,
+                incoming().get('lastActingVendorId', incoming().get('truckId', ''))
+              )) ||
+            (exists(/databases/$(database)/documents/cateringRequests/$(eventId)) &&
+              isAssignedTruckIdOnRequest(
+                get(/databases/$(database)/documents/cateringRequests/$(eventId)).data,
+                incoming().get('lastActingVendorId', incoming().get('truckId', ''))
+              ))
+          )) ||
+        // Verified host/client of the parent catering request initiating cancellation sync
+        (isSignedIn() &&
+          isCateringRequestClientById(eventId) &&
+          incoming().get('status', '') == 'cancellation_pending' &&
+          listOrEmpty(incoming(), 'vendors_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_denied').size() == 0) ||
+        // Magic-link host initiating cancellation sync with secret clientAccessToken proof
+        (incoming().get('status', '') == 'cancellation_pending' &&
+          listOrEmpty(incoming(), 'vendors_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_denied').size() == 0 &&
+          exists(/databases/$(database)/documents/catering_requests/$(eventId)) &&
+          isValidString(get(/databases/$(database)/documents/catering_requests/$(eventId)).data.get('clientAccessToken', ''), 10, 128) &&
+          incoming().get('cancellationTokenProof', '') == get(/databases/$(database)/documents/catering_requests/$(eventId)).data.clientAccessToken)
+      );
+      allow update: if isValidId(eventId) && isValidCateringEvent(incoming()) && (
+        isSuperAdmin() ||
+        // Assigned truck owner recording a consensus vote on an existing cancellation event
+        (isSignedIn() && isVerifiedEmail() && isVendorOrAdmin() &&
+          isTruckOwner(incoming().get('lastActingVendorId', existing().get('truckId', ''))) &&
+          (
+            listHas(existing(), 'assigned_vendor_ids', incoming().get('lastActingVendorId', '')) ||
+            (existing().get('truckId', '') != '' && isTruckOwner(existing().get('truckId', '')))
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'vendors_approved',
+            'vendors_fee_approved',
+            'vendors_denied',
+            'owner_reason_notes',
+            'vendor_cancellation_approvals',
+            'lastActingVendorId',
+            'status',
+            'updatedAt'
+          ])) ||
+        // Verified host/client updating cancellation sync metadata (cannot forge vendor votes)
+        (isSignedIn() &&
+          isCateringRequestClientById(eventId) &&
+          incoming().get('status', '') == 'cancellation_pending' &&
+          listOrEmpty(incoming(), 'vendors_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_denied').size() == 0) ||
+        // Magic-link host updating cancellation sync metadata with secret clientAccessToken proof
+        (incoming().get('status', '') == 'cancellation_pending' &&
+          listOrEmpty(incoming(), 'vendors_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_fee_approved').size() == 0 &&
+          listOrEmpty(incoming(), 'vendors_denied').size() == 0 &&
+          exists(/databases/$(database)/documents/catering_requests/$(eventId)) &&
+          isValidString(get(/databases/$(database)/documents/catering_requests/$(eventId)).data.get('clientAccessToken', ''), 10, 128) &&
+          incoming().get('cancellationTokenProof', '') == get(/databases/$(database)/documents/catering_requests/$(eventId)).data.clientAccessToken)
+      );
+      allow delete: if isValidId(eventId) && isSuperAdmin();
+    }
+
+    match /manualLeads/{leadId} {
+      allow get: if isValidId(leadId) && isSignedIn() &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(leadId) && (
+        (isSignedIn() && isValidConfigPayload(incoming()) &&
+          (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin()) &&
+          isOptionalString(incoming(), 'clientName', 150) &&
+          isOptionalString(incoming(), 'clientEmail', 255)) ||
+        // Direct QR catering lead intake for an existing food truck
+        isValidQrDirectLead(incoming())
+      );
+      allow update: if isValidId(leadId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(leadId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /manual_leads/{leadId} {
+      allow get: if isValidId(leadId) && isSignedIn() &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(leadId) && (
+        (isSignedIn() && isValidConfigPayload(incoming()) &&
+          (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin())) ||
+        isValidQrDirectLead(incoming())
+      );
+      allow update: if isValidId(leadId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(leadId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /manualQuotes/{quoteId} {
+      allow get: if isValidId(quoteId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'clientEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        matchesVerifiedEmail(existing(), 'clientEmail') ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(quoteId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin()) &&
+        isOptionalNumber(incoming(), 'totalAmount', 0, 10000000);
+      allow update: if isValidId(quoteId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        (!(existing().get('status', '') in ['ACCEPTED', 'DECLINED']) && (
+          isTruckOwner(existing().get('truckId', '')) ||
+          (matchesVerifiedEmail(existing(), 'clientEmail') &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'openedAt', 'acceptedAt', 'declinedAt', 'declineReason',
+              'selectedPackageOptionId', 'selectedUpsellIds', 'updatedAt'
+            ]) &&
+            incoming().status in ['REVIEWS', 'ACCEPTED', 'DECLINED'])
+        ))
+      );
+      allow delete: if isValidId(quoteId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    // =========================================================================
+    // 9. PRIVATE MESSAGING & SOCIAL GRAPH (STRICT PARTICIPANT ISOLATION)
+    // =========================================================================
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('participants', []) ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        (existing().get('type', '') == 'broadcast_all_owners' && isVendorOrAdmin())
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('participants', []) ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        (existing().get('type', '') == 'broadcast_all_owners' && isVendorOrAdmin())
+      );
+      allow create: if isValidId(conversationId) && isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in incoming().get('participants', []) ||
+        incoming().get('senderId', '') == request.auth.uid
+      ) && isOptionalStringList(incoming(), 'participants', 50) &&
+        isOptionalString(incoming(), 'lastMessage', 3000);
+      allow update: if isValidId(conversationId) && isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('participants', []) ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      ) && isOptionalString(incoming(), 'lastMessage', 3000);
+      allow delete: if isValidId(conversationId) && isSuperAdmin();
+    }
+
+    match /directMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        (existing().get('isBroadcast', false) == true && isVendorOrAdmin())
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        (existing().get('isBroadcast', false) == true && isVendorOrAdmin())
+      );
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) && (
+        isSuperAdmin() ||
+        (incoming().get('senderId', '') == request.auth.uid &&
+          incoming().get('isBroadcast', false) == false)
+      );
+      allow update: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) && (
+        isSuperAdmin() ||
+        (existing().get('recipientId', '') == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']))
+      );
+      allow delete: if isValidId(messageId) && isSignedIn() && (
+        existing().get('senderId', '') == request.auth.uid || isSuperAdmin()
+      );
+    }
+
+    match /direct_messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('senderId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      );
+      allow create: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) &&
+        (incoming().get('senderId', '') == request.auth.uid || isSuperAdmin());
+      allow update: if isValidId(messageId) && isSignedIn() && isValidMessagePayload(incoming()) && (
+        isSuperAdmin() ||
+        (existing().get('recipientId', '') == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']))
+      );
+      allow delete: if isValidId(messageId) && isSignedIn() && (
+        existing().get('senderId', '') == request.auth.uid || isSuperAdmin()
+      );
+    }
+
+    match /group_chats/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && (
+        request.auth.uid in existing().get('participants', []) || isSuperAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in existing().get('participants', []) || isSuperAdmin()
+      );
+      allow create: if isValidId(chatId) && isSignedIn() &&
+        (request.auth.uid in incoming().get('participants', []) || isSuperAdmin()) &&
+        isOptionalStringList(incoming(), 'participants', 50);
+      allow update: if isValidId(chatId) && isSignedIn() && (
+        request.auth.uid in existing().get('participants', []) || isSuperAdmin()
+      ) && isOptionalStringList(incoming(), 'participants', 50);
+      allow delete: if isValidId(chatId) && isSuperAdmin();
+
+      // Master Gate: Subcollection verifies membership on parent group_chats/{chatId}
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && isSignedIn() && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/group_chats/$(chatId)) &&
+            request.auth.uid in get(/databases/$(database)/documents/group_chats/$(chatId)).data.get('participants', []))
+        );
+        allow list: if isValidId(chatId) && isSignedIn() && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/group_chats/$(chatId)) &&
+            request.auth.uid in get(/databases/$(database)/documents/group_chats/$(chatId)).data.get('participants', []))
+        );
+        allow create: if isValidId(chatId) && isValidId(messageId) && isSignedIn() &&
+          isValidMessagePayload(incoming()) &&
+          incoming().get('senderId', '') == request.auth.uid && (
+            isSuperAdmin() ||
+            (exists(/databases/$(database)/documents/group_chats/$(chatId)) &&
+              request.auth.uid in get(/databases/$(database)/documents/group_chats/$(chatId)).data.get('participants', []))
+          );
+        allow update, delete: if isValidId(chatId) && isValidId(messageId) && isSignedIn() && (
+          existing().get('senderId', '') == request.auth.uid || isSuperAdmin()
+        );
+      }
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isValidLongId(friendshipId) && isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('users', []) ||
+        existing().get('requesterId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('users', []) ||
+        existing().get('requesterId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      );
+      allow create: if isValidLongId(friendshipId) && isSignedIn() && (
+        request.auth.uid in incoming().get('users', []) ||
+        incoming().get('requesterId', '') == request.auth.uid ||
+        isSuperAdmin()
+      ) && isOptionalStringList(incoming(), 'users', 2);
+      allow update, delete: if isValidLongId(friendshipId) && isSignedIn() && (
+        isSuperAdmin() ||
+        request.auth.uid in existing().get('users', []) ||
+        existing().get('requesterId', '') == request.auth.uid ||
+        existing().get('recipientId', '') == request.auth.uid
+      );
+    }
+
+    // =========================================================================
+    // 10. CLASSIFIEDS MARKETPLACE & BUYER INQUIRIES
+    // =========================================================================
+    match /classified_listings/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if resource.data.get('status', 'active') != 'archived' || isSuperAdmin();
+      allow create: if isValidId(listingId) && isSignedIn() && isValidClassifiedListing(incoming()) && (
+        isSuperAdmin() ||
+        (incoming().sellerId == request.auth.uid &&
+          incoming().get('isFeatured', false) == false &&
+          !('moderationNotes' in incoming()))
+      );
+      allow update: if isValidId(listingId) && isSignedIn() && isValidClassifiedListing(incoming()) && (
+        isSuperAdmin() ||
+        // Tier 1: Seller edits own listing (cannot self-feature or alter moderationNotes/sellerId)
+        (existing().sellerId == request.auth.uid &&
+          incoming().sellerId == existing().sellerId &&
+          incoming().get('isFeatured', false) == existing().get('isFeatured', false) &&
+          incoming().get('moderationNotes', '') == existing().get('moderationNotes', '')) ||
+        // Tier 2: Buyer/viewer monotonically incrementing viewsCount or inquiriesCount by at most 1
+        (incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'inquiriesCount', 'updatedAt']) &&
+          incoming().get('viewsCount', 0) >= existing().get('viewsCount', 0) &&
+          incoming().get('viewsCount', 0) <= existing().get('viewsCount', 0) + 1 &&
+          incoming().get('inquiriesCount', 0) >= existing().get('inquiriesCount', 0) &&
+          incoming().get('inquiriesCount', 0) <= existing().get('inquiriesCount', 0) + 1)
+      );
+      allow delete: if isValidId(listingId) && isSignedIn() &&
+        (existing().get('sellerId', '') == request.auth.uid || isSuperAdmin());
+    }
+
+    match /classified_inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('sellerId', '') == request.auth.uid ||
+        existing().get('buyerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('sellerId', '') == request.auth.uid ||
+        existing().get('buyerId', '') == request.auth.uid
+      );
+      allow create: if isValidId(inquiryId) && isSignedIn() && isValidClassifiedInquiry(incoming()) &&
+        exists(/databases/$(database)/documents/classified_listings/$(incoming().listingId)) &&
+        (incoming().get('buyerId', '') == request.auth.uid || isSuperAdmin()) &&
+        incoming().get('status', 'unread') == 'unread';
+      allow update: if isValidId(inquiryId) && isSignedIn() && isValidClassifiedInquiry(incoming()) && (
+        isSuperAdmin() ||
+        (existing().sellerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerReply', 'updatedAt']))
+      );
+      allow delete: if isValidId(inquiryId) && isSignedIn() && (
+        existing().get('sellerId', '') == request.auth.uid ||
+        existing().get('buyerId', '') == request.auth.uid ||
+        isSuperAdmin()
+      );
+    }
+
+    // =========================================================================
+    // 11. CRM, SUBSCRIPTIONS, MARKETING & NOTIFICATIONS
+    // =========================================================================
+    match /truckSubscriptions/{subId} {
+      allow get: if isValidLongId(subId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email') ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email') ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidLongId(subId) && isSignedIn() &&
+        isValidId(incoming().get('truckId', '')) &&
+        isValidString(incoming().get('email', ''), 3, 255) &&
+        (incoming().get('userId', request.auth.uid) == request.auth.uid || isSuperAdmin());
+      allow update: if isValidLongId(subId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow delete: if isValidLongId(subId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+    }
+
+    match /foodie_subscribers/{subscriberId} {
+      allow get: if isValidLongId(subscriberId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('uid', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('uid', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow create: if isValidLongId(subscriberId) && isSignedIn() && (
+        isSuperAdmin() ||
+        incoming().get('uid', request.auth.uid) == request.auth.uid ||
+        matchesVerifiedEmail(incoming(), 'email')
+      ) && isOptionalString(incoming(), 'email', 255);
+      allow update: if isValidLongId(subscriberId) && isSignedIn() && (
+        isSuperAdmin() ||
+        ((existing().get('uid', '') == request.auth.uid ||
+          existing().get('userId', '') == request.auth.uid ||
+          matchesVerifiedEmail(existing(), 'email')) &&
+          incoming().get('uid', existing().get('uid', '')) == existing().get('uid', ''))
+      ) && isOptionalString(incoming(), 'email', 255);
+      allow delete: if isValidLongId(subscriberId) && isSuperAdmin();
+    }
+
+    match /user_crm_preferences/{prefId} {
+      allow get: if isValidLongId(prefId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('uid', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('uid', '') == request.auth.uid ||
+        matchesVerifiedEmail(existing(), 'email')
+      );
+      allow create: if isValidLongId(prefId) && isSignedIn() &&
+        isValidConfigPayload(incoming()) && (
+          isSuperAdmin() ||
+          incoming().get('uid', request.auth.uid) == request.auth.uid ||
+          matchesVerifiedEmail(incoming(), 'email')
+        );
+      allow update: if isValidLongId(prefId) && isSignedIn() &&
+        isValidConfigPayload(incoming()) && (
+          isSuperAdmin() ||
+          ((existing().get('uid', '') == request.auth.uid ||
+            matchesVerifiedEmail(existing(), 'email')) &&
+            incoming().get('uid', existing().get('uid', '')) == existing().get('uid', ''))
+        );
+      allow delete: if isValidLongId(prefId) && isSuperAdmin();
+    }
+
+    match /foodie_notes/{noteId} {
+      allow get: if isValidLongId(noteId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidLongId(noteId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin()) &&
+        isOptionalString(incoming(), 'notes', 4000);
+      allow update: if isValidLongId(noteId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '') &&
+        isOptionalString(incoming(), 'notes', 4000);
+      allow delete: if isValidLongId(noteId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /truck_crm_contacts/{docId} {
+      allow get: if isValidLongId(docId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidLongId(docId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidLongId(docId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidLongId(docId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /truck_crm_settings/{truckId} {
+      allow get: if isValidId(truckId) && (isTruckOwner(truckId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(truckId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(truckId) || isSuperAdmin());
+      allow delete: if isValidId(truckId) && (isTruckOwner(truckId) || isSuperAdmin());
+    }
+
+    match /marketing_campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+      allow list: if isSignedIn() &&
+        (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidId(campaignId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin()) &&
+        isOptionalString(incoming(), 'subject', 255) &&
+        isOptionalString(incoming(), 'messageBody', 5000);
+      allow update: if isValidId(campaignId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '') &&
+        isOptionalString(incoming(), 'subject', 255) &&
+        isOptionalString(incoming(), 'messageBody', 5000);
+      allow delete: if isValidId(campaignId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /marketing_templates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn() && (isVendorOrAdmin() || isSuperAdmin());
+      allow list: if isSignedIn() && (isVendorOrAdmin() || isSuperAdmin());
+      allow create, update, delete: if isValidId(templateId) && isSuperAdmin();
+    }
+
+    match /utm_triggers/{triggerId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(triggerId) && isSuperAdmin();
+    }
+
+    match /emailNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'recipientEmail')
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isTruckOwner(existing().get('truckId', '')) ||
+        matchesVerifiedEmail(existing(), 'recipientEmail')
+      );
+      allow create: if isValidId(notifId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isVendorOrAdmin() || isSuperAdmin());
+      allow update, delete: if isValidId(notifId) && isSuperAdmin();
+    }
+
+    match /email_notifications/{notifId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(notifId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isVendorOrAdmin() || isSuperAdmin());
+      allow update, delete: if isValidId(notifId) && isSuperAdmin();
+    }
+
+    match /sms_outbound_queue/{queueId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(queueId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isVendorOrAdmin() || isSuperAdmin());
+      allow update, delete: if isValidId(queueId) && isSuperAdmin();
+    }
+
+    match /ownerNotifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(notifId) && (
+        (isSignedIn() &&
+          incoming().keys().size() <= 15 &&
+          incoming().get('isRead', false) == false &&
+          isValidId(incoming().get('truckId', '')) &&
+          exists(/databases/$(database)/documents/trucks/$(incoming().truckId)) &&
+          isOptionalString(incoming(), 'title', 250) &&
+          isOptionalString(incoming(), 'message', 2000) &&
+          (isSuperAdmin() ||
+            incoming().get('type', '') != 'CANCELLATION_REQUESTED' ||
+            isPendingCancellationRequestForTruck(incoming().get('requestId', ''), incoming().truckId))) ||
+        // Validated guest QR lead, QR review, or verified pending cancellation alert for an assigned truck
+        (incoming().keys().size() <= 15 &&
+          incoming().get('isRead', false) == false &&
+          (
+            incoming().get('type', '') in ['NEW_DISPATCH', 'SYSTEM_ALERT'] ||
+            (incoming().get('type', '') == 'CANCELLATION_REQUESTED' &&
+              isPendingCancellationRequestForTruck(incoming().get('requestId', ''), incoming().get('truckId', '')))
+          ) &&
+          isValidId(incoming().get('truckId', '')) &&
+          exists(/databases/$(database)/documents/trucks/$(incoming().truckId)) &&
+          isValidString(incoming().get('title', ''), 1, 200) &&
+          isValidString(incoming().get('message', ''), 1, 1500))
+      );
+      allow update: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().get('truckId', '')) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']))
+      );
+      allow delete: if isValidId(notifId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /catering_notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', ''))
+      );
+      allow create: if isValidId(notifId) && isSignedIn() &&
+        incoming().keys().size() <= 15 &&
+        incoming().get('isRead', false) == false &&
+        incoming().get('senderId', request.auth.uid) == request.auth.uid &&
+        isOptionalString(incoming(), 'title', 250) &&
+        isOptionalString(incoming(), 'message', 2000);
+      allow update: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        ((existing().get('recipientId', '') == request.auth.uid ||
+          isTruckOwner(existing().get('recipientId', ''))) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']))
+      );
+      allow delete: if isValidId(notifId) && isSignedIn() && (
+        existing().get('recipientId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', '')) ||
+        isSuperAdmin()
+      );
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('recipientId', '') == request.auth.uid ||
+        existing().get('userId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', ''))
+      );
+      allow create: if isValidId(notifId) && isSignedIn() &&
+        incoming().keys().size() <= 15 &&
+        incoming().get('isRead', false) == false &&
+        incoming().get('senderId', request.auth.uid) == request.auth.uid &&
+        isOptionalString(incoming(), 'title', 250) &&
+        isOptionalString(incoming(), 'message', 2000);
+      allow update: if isValidId(notifId) && isSignedIn() && (
+        isSuperAdmin() ||
+        ((existing().get('recipientId', '') == request.auth.uid ||
+          isTruckOwner(existing().get('recipientId', ''))) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt']))
+      );
+      allow delete: if isValidId(notifId) && isSignedIn() && (
+        existing().get('recipientId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('recipientId', '')) ||
+        isSuperAdmin()
+      );
+    }
+
+    match /adminNotifications/{notifId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(notifId) && (
+        (isSignedIn() &&
+          incoming().keys().size() <= 15 &&
+          incoming().get('isRead', false) == false &&
+          isValidId(incoming().get('truckId', '')) &&
+          exists(/databases/$(database)/documents/trucks/$(incoming().truckId)) &&
+          isOptionalString(incoming(), 'title', 250) &&
+          isOptionalString(incoming(), 'message', 2000)) ||
+        // Validated guest or signed-in catering RFP / verified pending cancellation admin alert
+        (incoming().keys().size() <= 15 &&
+          incoming().get('isRead', false) == false &&
+          isValidId(incoming().get('requestId', '')) &&
+          (
+            (incoming().get('type', '') == 'NEW_CATERING_REQUEST' &&
+              (exists(/databases/$(database)/documents/catering_requests/$(incoming().requestId)) ||
+                exists(/databases/$(database)/documents/cateringRequests/$(incoming().requestId)))) ||
+            (incoming().get('type', '') == 'CANCELLATION_REQUESTED' &&
+              isPendingCancellationRequest(incoming().requestId))
+          ) &&
+          isValidString(incoming().get('title', ''), 1, 200) &&
+          isValidString(incoming().get('message', ''), 1, 1500))
+      );
+      allow update, delete: if isValidId(notifId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 12. QR CONFIGS, POSTERS, LABELS & PRINT TEMPLATES
+    // =========================================================================
+    match /truck_qr_configs/{truckId} {
+      allow get: if isValidId(truckId);
+      allow list: if isSignedIn() && (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidId(truckId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(truckId) || isSuperAdmin());
+      allow update: if isValidId(truckId) && (
+        (isValidConfigPayload(incoming()) && (isTruckOwner(truckId) || isSuperAdmin())) ||
+        // Tier 2: Monotonic +1 scan counter increment only (cannot alter URLs or config)
+        isMonotonicScanIncrement()
+      );
+      allow delete: if isValidId(truckId) && (isTruckOwner(truckId) || isSuperAdmin());
+    }
+
+    match /truck_qr_posters/{posterId} {
+      allow get: if isValidId(posterId);
+      allow list: if isSignedIn() && (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
+      allow create: if isValidId(posterId) && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(posterId) && (
+        (isValidConfigPayload(incoming()) &&
+          (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+          incoming().get('truckId', '') == existing().get('truckId', '')) ||
+        // Tier 2: Monotonic +1 scan counter increment only (cannot alter poster URLs or metadata)
+        isMonotonicScanIncrement()
+      );
+      allow delete: if isValidId(posterId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /truck_saved_labels/{labelId} {
+      allow get: if isValidId(labelId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        incoming().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow delete: if isValidId(labelId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('ownerId', '') == request.auth.uid ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+    }
+
+    match /truck_label_styles/{styleId} {
+      allow get: if isValidId(styleId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+      allow create: if isValidId(styleId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() || incoming().get('ownerId', '') == request.auth.uid
+      );
+      allow update: if isValidId(styleId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        (existing().get('ownerId', '') == request.auth.uid &&
+          incoming().get('ownerId', '') == existing().get('ownerId', ''))
+      );
+      allow delete: if isValidId(styleId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('ownerId', '') == request.auth.uid
+      );
+    }
+
+    match /kitchen_labels/{labelId} {
+      allow get: if isValidId(labelId) && isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
+      allow update: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
+        incoming().get('truckId', '') == existing().get('truckId', '');
+      allow delete: if isValidId(labelId) &&
+        (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
+    }
+
+    match /label_templates/{labelId} {
+      allow get: if isValidId(labelId) && isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('isGlobal', false) == true ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        existing().get('isGlobal', false) == true ||
+        isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() || isTruckOwner(incoming().get('truckId', ''))
+      );
+      allow update: if isValidId(labelId) && isSignedIn() && isValidConfigPayload(incoming()) && (
+        isSuperAdmin() ||
+        (isTruckOwner(existing().get('truckId', '')) &&
+          incoming().get('truckId', '') == existing().get('truckId', ''))
+      );
+      allow delete: if isValidId(labelId) && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+    }
+
+    match /template_version_history/{templateId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(templateId) && isSuperAdmin();
+    }
+
+    match /template_drafts/{templateId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(templateId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 13. PLATFORM CMS, SEO, PUBLIC CONFIG & ADMIN-ONLY SECRETS
+    // =========================================================================
+    match /cms_blocks/{blockId} {
+      allow get: if isValidId(blockId);
+      allow list: if resource.data.get('isDraft', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(blockId) && isSuperAdmin();
+    }
+
+    match /navigation_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if resource.data.get('isDraft', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(configId) && isSuperAdmin();
+    }
+
+    match /site_copy_cms/{copyId} {
+      allow get: if isValidId(copyId);
+      allow list: if resource.data.get('isArchived', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(copyId) && isSuperAdmin();
+    }
+
+    match /site_seo_metadata/{metadataId} {
+      allow get: if isValidId(metadataId);
+      allow list: if resource.data.get('isArchived', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(metadataId) && isSuperAdmin();
+    }
+
+    match /ppc_landing_pages/{pageId} {
+      allow get: if isValidId(pageId);
+      allow list: if resource.data.get('isPublished', true) == true || isSuperAdmin();
+      allow create, update, delete: if isValidId(pageId) && isSuperAdmin();
+    }
+
+    match /ticker_announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if resource.data.get('isActive', true) == true || isSuperAdmin();
+      allow create, update, delete: if isValidId(announcementId) && isSuperAdmin();
+    }
+
+    match /neighborhoods/{neighborhoodId} {
+      allow get: if isValidId(neighborhoodId);
+      allow list: if resource.data.get('isArchived', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(neighborhoodId) && isSuperAdmin();
+    }
+
+    match /operatingZones/{zoneId} {
+      allow get: if isValidId(zoneId);
+      allow list: if resource.data.get('isArchived', false) != true || isSuperAdmin();
+      allow create, update, delete: if isValidId(zoneId) && isSuperAdmin();
+    }
+
+    match /tax_rates/{rateId} {
+      allow get: if isValidId(rateId);
+      allow list: if isSignedIn() || resource.data.get('isActive', true) == true;
+      allow create, update, delete: if isValidId(rateId) && isSuperAdmin();
+    }
+
+    match /membership_plans/{planId} {
+      allow get: if isValidId(planId);
+      allow list: if resource.data.get('isActive', true) == true || isSuperAdmin();
+      allow create, update, delete: if isValidId(planId) && isSuperAdmin();
+    }
+
+    match /truck_card_templates/{truckId} {
+      allow get: if isValidId(truckId);
+      allow list: if resource.data.get('isCollectable', true) == true || isSuperAdmin();
+      allow create, update, delete: if isValidId(truckId) && isSuperAdmin();
+    }
+
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && (
+        settingId in ['foodie_portal', 'fast_shift_presets', 'general', 'public_portal'] ||
+        isSuperAdmin()
+      );
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    match /platform_settings/{docId} {
+      allow get: if isValidId(docId) && (
+        docId in ['public_portal', 'foodie_portal', 'catering_dispatch'] ||
+        isVendorOrAdmin() ||
+        isSuperAdmin()
+      );
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(docId) && isSuperAdmin();
+    }
+
+    match /adwords_pixels/{pixelId} {
+      allow get: if isValidId(pixelId);
+      allow list: if resource.data.get('isActive', true) == true || isSuperAdmin();
+      allow create, update, delete: if isValidId(pixelId) && isSuperAdmin();
+    }
+
+    match /adwords_tracking_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(configId) && isSuperAdmin();
+    }
+
+    match /adwords_keyword_plans/{planId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(planId) && isSuperAdmin();
+    }
+
+    // CRITICAL SECRET ISOLATION: Unsplash keys, SMTP/Twilio gateway credentials
+    match /system_settings/{settingId} {
+      allow get: if isValidId(settingId) && (
+        settingId in ['trading_card_config', 'mobile_layout', 'mobile_builder_config', 'fcm_web_push_public'] ||
+        isSuperAdmin()
+      );
+      allow list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    match /fcm_tokens/{tokenId} {
+      allow get: if isValidId(tokenId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('userId', '') == request.auth.uid
+      );
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(tokenId) && isSignedIn() && (
+        isSuperAdmin() || incoming().get('userId', '') == request.auth.uid
+      ) && incoming().keys().size() <= 12 && isValidString(incoming().get('token', ''), 20, 512);
+      allow delete: if isValidId(tokenId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('userId', '') == request.auth.uid
+      );
+    }
+
+    match /gateway_configs/{configId} {
+      allow get, list: if isSuperAdmin();
+      allow create, update, delete: if isValidId(configId) && isSuperAdmin();
+    }
+
+    // =========================================================================
+    // 14. AUDIT LOGS, BUG TRACKER, LOGIN HISTORY & ANALYTICS TELEMETRY
+    // =========================================================================
+    match /admin_bug_logs/{logId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidBugLog(incoming()) &&
+        incoming().get('status', 'OPEN') == 'OPEN' &&
+        !('admin_notes' in incoming()) &&
+        !('assigned_developer_id' in incoming());
+      allow update: if isValidId(logId) && isSuperAdmin() && isValidBugLog(incoming());
+      allow delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    match /master_audit_logs/{logId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(logId) && isSignedIn() &&
+        (isSuperAdmin() || isVendorOrAdmin()) &&
+        incoming().get('actorUid', request.auth.uid) == request.auth.uid &&
+        isOptionalString(incoming(), 'action', 200) &&
+        isOptionalString(incoming(), 'details', 2000) &&
+        incoming().keys().size() <= 35;
+      allow update, delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    match /site_activity_logs/{logId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(logId) && (
+        (isSignedIn() &&
+          isOptionalString(incoming(), 'title', 200) &&
+          isOptionalString(incoming(), 'description', 2000) &&
+          incoming().keys().size() <= 30) ||
+        // Validated guest catering RFP activity log tied to an existing request
+        (incoming().keys().size() <= 12 &&
+          incoming().get('type', '') == 'catering_inquiry' &&
+          incoming().get('targetModule', '') == 'catering' &&
+          isValidId(incoming().get('targetId', '')) &&
+          exists(/databases/$(database)/documents/catering_requests/$(incoming().targetId)) &&
+          isValidString(incoming().get('title', ''), 1, 200) &&
+          isValidString(incoming().get('description', ''), 1, 1500))
+      );
+      allow update, delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    match /login_history/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        isSuperAdmin() || existing().get('uid', '') == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || existing().get('uid', '') == request.auth.uid
+      );
+      allow create: if isValidId(logId) && isSignedIn() &&
+        incoming().get('uid', '') == request.auth.uid &&
+        isOptionalString(incoming(), 'email', 255) &&
+        incoming().keys().size() <= 25;
+      allow update, delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    match /qr_scans/{scanId} {
+      allow get: if isValidId(scanId) && isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+      allow create: if isValidId(scanId) && isValidQrScan(incoming());
+      allow update: if isValidId(scanId) && isSuperAdmin();
+      allow delete: if isValidId(scanId) && (
+        isSuperAdmin() || isTruckOwner(existing().get('truckId', ''))
+      );
+    }
+
+    match /visitor_sessions/{sessionId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(sessionId) && isSignedIn() && isValidTelemetryEvent(incoming());
+      allow update: if isValidId(sessionId) && isSignedIn() && isValidTelemetryEvent(incoming()) && (
+        isSuperAdmin() ||
+        ((existing().get('uid', '') == request.auth.uid || existing().get('userId', '') == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentPage', 'lastActiveAt', 'mapsApiCallCount', 'pageViews', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(sessionId) && isSuperAdmin();
+    }
+
+    match /utm_visitor_sessions/{sessionId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(sessionId) && isSignedIn() && isValidTelemetryEvent(incoming());
+      allow update: if isValidId(sessionId) && isSignedIn() && isValidTelemetryEvent(incoming()) && (
+        isSuperAdmin() ||
+        ((existing().get('uid', '') == request.auth.uid || existing().get('userId', '') == request.auth.uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentPage', 'lastActiveAt', 'pageViews', 'updatedAt'
+          ]))
+      );
+      allow delete: if isValidId(sessionId) && isSuperAdmin();
+    }
+
+    match /seo_landing_events/{eventId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(eventId) && isSignedIn() && isValidTelemetryEvent(incoming());
+      allow update, delete: if isValidId(eventId) && isSuperAdmin();
+    }
+
+    match /maps_api_events/{eventId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(eventId) && isSignedIn() && isValidTelemetryEvent(incoming());
+      allow update, delete: if isValidId(eventId) && isSuperAdmin();
+    }
+  }
+}

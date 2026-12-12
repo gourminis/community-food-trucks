@@ -1,0 +1,1192 @@
+{
+  "entities": {
+    "Owner": {
+      "title": "Owner",
+      "description": "A food truck owner, location admin, or master site admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 255 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "location_admin", "truck_owner"] },
+        "isAdmin": { "type": "boolean" },
+        "isPro": { "type": "boolean" },
+        "isProMember": { "type": "boolean" },
+        "assignedLocations": { "type": "array", "items": { "type": "string" } },
+        "phone": { "type": "string", "maxLength": 30 },
+        "squareConfig": { "type": "object" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "email", "name", "createdAt", "updatedAt"]
+    },
+    "Truck": {
+      "title": "Truck",
+      "description": "A food truck profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "cuisine": { "type": "string", "maxLength": 50 },
+        "priceCategory": { "type": "string", "maxLength": 5 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 255 },
+        "website": { "type": "string", "maxLength": 500 },
+        "instagram": { "type": "string", "maxLength": 100 },
+        "squareLocationId": { "type": "string", "maxLength": 128 },
+        "squareLocationName": { "type": "string", "maxLength": 128 },
+        "logo": { "type": "string", "maxLength": 1000 },
+        "truckPhoto": { "type": "string", "maxLength": 1000 },
+        "menuPhoto": { "type": "string", "maxLength": 1000 },
+        "foodPhotos": { "type": "array", "items": { "type": "string", "maxLength": 1000 } },
+        "image": { "type": "string", "maxLength": 1000 },
+        "socialMedia": { "type": "string", "maxLength": 200 },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "googlePlaceId": { "type": "string", "maxLength": 128 },
+        "googleRating": { "type": "number" },
+        "googleReviewCount": { "type": "number" },
+        "googleReviewsUrl": { "type": "string", "maxLength": 1000 },
+        "yelpBusinessId": { "type": "string", "maxLength": 128 },
+        "yelpRating": { "type": "number" },
+        "yelpReviewCount": { "type": "number" },
+        "yelpUrl": { "type": "string", "maxLength": 1000 },
+        "lastReviewSync": { "type": "string", "maxLength": 100 },
+        "syncAutoImportEnabled": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "name", "description", "cuisine", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Location": {
+      "title": "Location",
+      "description": "A location or regional hub where food trucks can park.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "address": { "type": "string", "maxLength": 255 },
+        "zone": { "type": "string", "maxLength": 100 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "maxTruckCapacity": { "type": "number" },
+        "parkingInstructions": { "type": "string", "maxLength": 4000 },
+        "contactName": { "type": "string", "maxLength": 100 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "has50AmpPower": { "type": "boolean" },
+        "has30AmpPower": { "type": "boolean" },
+        "hasPublicRestroom": { "type": "boolean" },
+        "hasPrivateRestroom": { "type": "boolean" },
+        "gateAccessCode": { "type": "string", "maxLength": 100 },
+        "bathroomLocation": { "type": "string", "maxLength": 500 },
+        "staffParkingCount": { "type": "number" },
+        "staffParkingLat": { "type": "number" },
+        "staffParkingLng": { "type": "number" },
+        "staffParkingInstructions": { "type": "string", "maxLength": 1000 },
+        "staffParkingPhotoUrl": { "type": "string", "maxLength": 2048 },
+        "siteContacts": { "type": "array" },
+        "sponsoredDiscountTerms": { "type": "string", "maxLength": 2000 },
+        "sponsoredPerks": { "type": "array" },
+        "managerUserId": { "type": "string", "maxLength": 128 },
+        "managerEmail": { "type": "string", "maxLength": 255 },
+        "amenities": { "type": "object" },
+        "operatingHours": { "type": "string", "maxLength": 100 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "complianceNotes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["active", "maintenance", "closed"] },
+        "isArchived": { "type": "boolean" },
+        "archivedAt": { "type": "string", "maxLength": 100 },
+        "assignedAdminEmail": { "type": "string", "maxLength": 255 },
+        "assignedAdminUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "name", "address", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "An item on a food truck's menu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "price": { "type": "number" },
+        "photo": { "type": "string" },
+        "category": { "type": "string", "maxLength": 50 },
+        "isAvailable": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "name", "description", "price", "category", "isAvailable", "createdAt", "updatedAt"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "A schedule for a food truck at a specific location.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 5 },
+        "endTime": { "type": "string", "maxLength": 5 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "spotNumber": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "eventName": { "type": "string", "maxLength": 200 },
+        "contactName": { "type": "string", "maxLength": 128 },
+        "contactEmail": { "type": "string", "maxLength": 255 },
+        "contactPhone": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["confirmed", "pending", "completed", "cancelled"] },
+        "complianceVerified": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "locationId", "date", "startTime", "endTime", "ownerId", "createdAt", "updatedAt"]
+    },
+    "BookingRequest": {
+      "title": "Booking Request",
+      "description": "An event-driven booking request submitted by a food truck for a location spot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "targetDate": { "type": "string", "maxLength": 10 },
+        "targetTimeSlot": { "type": "string", "maxLength": 50 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "cancelled"] },
+        "parkingLocationNumber": { "type": ["number", "null"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "rejectionReason": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "truckName", "locationId", "targetDate", "targetTimeSlot", "status", "createdAt"]
+    },
+    "TruckSubscription": {
+      "title": "Truck Subscription",
+      "description": "Subscription for a diner receiving automated notifications for a truck.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 256 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 255 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "notifyOnLocationUpdate": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "truckName", "email", "active", "notifyOnLocationUpdate", "createdAt", "updatedAt"]
+    },
+    "EmailNotification": {
+      "title": "Email Notification",
+      "description": "An automated email notification dispatched to subscribers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "recipientEmail": { "type": "string", "maxLength": 255 },
+        "subject": { "type": "string", "maxLength": 300 },
+        "htmlBody": { "type": "string" },
+        "textBody": { "type": "string" },
+        "locationName": { "type": "string", "maxLength": 100 },
+        "locationAddress": { "type": "string", "maxLength": 255 },
+        "date": { "type": "string", "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "triggerType": { "type": "string" },
+        "status": { "type": "string", "enum": ["sent", "delivered"] },
+        "sentAt": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "truckName", "recipientEmail", "subject", "htmlBody", "textBody", "locationName", "date", "triggerType", "status", "sentAt", "createdAt"]
+    },
+    "CateringRequest": {
+      "title": "Catering Request",
+      "description": "An event catering RFP inquiry submitted by a client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientEmail": { "type": "string", "maxLength": 255 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "eventType": { "type": "string", "maxLength": 100 },
+        "eventAddress": { "type": "string", "maxLength": 255 },
+        "headcount": { "type": "number" },
+        "budgetType": { "type": "string", "enum": ["PER_PERSON", "TOTAL", "NO_BUDGET"] },
+        "budgetAmount": { "type": "number" },
+        "serviceStartTime": { "type": "string", "maxLength": 50 },
+        "serviceEndTime": { "type": "string", "maxLength": 50 },
+        "drinksNeeded": { "type": "boolean" },
+        "dietaryPreferences": { "type": "array", "items": { "type": "string" } },
+        "specialRequests": { "type": "string", "maxLength": 2000 },
+        "customEventDescription": { "type": "string", "maxLength": 2000 },
+        "clientAccessToken": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["PENDING", "DISPATCHED", "BIDDING_OPEN", "AWARDED", "CLOSED"] },
+        "awardedBidId": { "type": "string", "maxLength": 128 },
+        "targetTruckCount": { "type": "number" },
+        "bidsCount": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "clientName", "clientEmail", "clientPhone", "eventType", "eventAddress", "headcount", "budgetType", "budgetAmount", "serviceStartTime", "serviceEndTime", "clientAccessToken", "status", "createdAt", "updatedAt"]
+    },
+    "CateringDispatch": {
+      "title": "Catering Dispatch",
+      "description": "Admin routing record blasting an RFP to food truck vendors.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "dispatchedAt": { "type": "number" },
+        "targetTruckIds": { "type": "array", "items": { "type": "string" } },
+        "isBroadcastAll": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRED"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "requestId", "dispatchedAt", "targetTruckIds", "isBroadcastAll", "status", "createdAt"]
+    },
+    "CateringBid": {
+      "title": "Catering Bid",
+      "description": "A line-item proposal submitted by a food truck vendor for a catering RFP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "vendorOwnerId": { "type": "string", "maxLength": 128 },
+        "vendorCuisine": { "type": "string", "maxLength": 50 },
+        "vendorRating": { "type": "number" },
+        "vendorLogo": { "type": "string", "maxLength": 1000 },
+        "totalBidAmount": { "type": "number" },
+        "perPersonRate": { "type": "number" },
+        "depositRequiredPct": { "type": "number" },
+        "servingsPerHourRate": { "type": "number" },
+        "lineItems": { "type": "array" },
+        "proposalNotes": { "type": "string", "maxLength": 3000 },
+        "dietaryAccommodations": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "SELECTED", "REJECTED", "WITHDRAWN"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "requestId", "truckId", "truckName", "totalBidAmount", "lineItems", "status", "createdAt", "updatedAt"]
+    },
+    "CateringMenuPackage": {
+      "title": "Catering Menu Package",
+      "description": "Pre-built catering packages and templates created by food truck operators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "basePricePerPerson": { "type": "number" },
+        "minimumHeadcount": { "type": "number" },
+        "estimatedServingRatePerHour": { "type": "number" },
+        "depositPercentage": { "type": "number" },
+        "dietaryFlags": { "type": "array", "items": { "type": "string" } },
+        "optionalAddOns": { "type": "array" },
+        "addon_items": { "type": "array" },
+        "lineItems": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "packageName", "basePricePerPerson", "lineItems", "isActive", "createdAt", "updatedAt"]
+    },
+    "CateringInvoice": {
+      "title": "Catering Invoice",
+      "description": "Financial billing document generated automatically upon bid award.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "bidId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientEmail": { "type": "string", "maxLength": 255 },
+        "clientPhone": { "type": "string", "maxLength": 50 },
+        "eventAddress": { "type": "string", "maxLength": 300 },
+        "eventDate": { "type": "string", "maxLength": 50 },
+        "headcount": { "type": "number" },
+        "lineItems": { "type": "array" },
+        "subtotalAmount": { "type": "number" },
+        "taxRatePct": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "depositDueAmount": { "type": "number" },
+        "depositDueDate": { "type": "string", "maxLength": 50 },
+        "balanceDueAmount": { "type": "number" },
+        "balanceDueDate": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["draft", "sent", "paid", "ISSUED", "PENDING_PAYMENT", "DEPOSIT_PAID", "PAID_IN_FULL", "VOID"] },
+        "paymentTermsNotes": { "type": "string", "maxLength": 2000 },
+        "externalPaymentUrl": { "type": "string", "maxLength": 1000 },
+        "squarePaymentUrl": { "type": "string", "maxLength": 1000 },
+        "isSentToSquare": { "type": "boolean" },
+        "paymentStatus": { "type": "string", "maxLength": 50 },
+        "tags": { "type": "array" },
+        "erpSync": { "type": "object" },
+        "emailDispatchedAt": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "invoiceNumber", "requestId", "bidId", "truckId", "clientName", "clientEmail", "totalAmount", "depositDueAmount", "balanceDueAmount", "status", "createdAt", "updatedAt"]
+    },
+    "CateringRFPMessage": {
+      "title": "Catering RFP Message",
+      "description": "Anonymized clarification inquiry log between vendor and event host.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "senderType": { "type": "string", "enum": ["VENDOR", "CLIENT", "ADMIN"] },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderDisplayName": { "type": "string", "maxLength": 100 },
+        "messageBody": { "type": "string", "maxLength": 3000 },
+        "topicCategory": { "type": "string", "enum": ["POWER_HOOKUP", "PARKING_SPACE", "DIETARY", "TIMING", "LOGISTICS", "GENERAL", "MENU"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "requestId", "senderType", "senderId", "senderDisplayName", "messageBody", "topicCategory", "createdAt"]
+    },
+    "CateringChangeOrder": {
+      "title": "Catering Change Order",
+      "description": "Formal change order adjustments submitted post-award.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "changeOrderNumber": { "type": "string", "maxLength": 32 },
+        "bidId": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "originalContractTotal": { "type": "number" },
+        "deltaAmount": { "type": "number" },
+        "adjustedContractTotal": { "type": "number" },
+        "lineItemDeltas": { "type": "array" },
+        "reasonCode": { "type": "string" },
+        "explanationNotes": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["PENDING_CLIENT_APPROVAL", "CLIENT_APPROVED", "CLIENT_REJECTED", "WITHDRAWN_BY_VENDOR"] },
+        "vendorSubmittedAt": { "type": "number" },
+        "clientReviewedAt": { "type": "number" },
+        "clientReviewNotes": { "type": "string", "maxLength": 1000 },
+        "clientReviewerEmail": { "type": "string", "maxLength": 255 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "changeOrderNumber", "bidId", "requestId", "truckId", "originalContractTotal", "deltaAmount", "adjustedContractTotal", "status", "createdAt", "updatedAt"]
+    },
+    "InvoiceCustomizerConfig": {
+      "title": "Invoice Customizer Config",
+      "description": "Visual branding and invoice layout configurations per truck.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "theme": { "type": "object" },
+        "branding": { "type": "object" },
+        "layout": { "type": "object" },
+        "paymentTerms": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["truckId", "theme", "branding", "layout", "paymentTerms", "updatedAt"]
+    },
+    "ManualLead": {
+      "title": "Manual Lead",
+      "description": "An internal CRM catering lead captured manually by the food truck operator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientEmail": { "type": "string", "maxLength": 255 },
+        "clientPhone": { "type": "string", "maxLength": 50 },
+        "eventDate": { "type": "string", "maxLength": 50 },
+        "eventLocation": { "type": "string", "maxLength": 300 },
+        "guestCount": { "type": "number" },
+        "eventType": { "type": "string", "maxLength": 100 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["NEW_LEAD", "QUOTED", "WON", "LOST", "ARCHIVED"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "clientName", "clientEmail", "eventDate", "eventLocation", "guestCount", "eventType", "status", "createdAt", "updatedAt"]
+    },
+    "ManualQuote": {
+      "title": "Manual Quote",
+      "description": "An interactive quote proposal generated from pre-saved menu packages for a manual catering lead.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "publicUuid": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "leadId": { "type": "string", "maxLength": 128 },
+        "packageId": { "type": "string", "maxLength": 128 },
+        "packageNameSnapshot": { "type": "string", "maxLength": 200 },
+        "basePerHeadRate": { "type": "number" },
+        "guestCount": { "type": "number" },
+        "selectedExtras": { "type": "array" },
+        "adjusters": { "type": "array" },
+        "subtotalAmount": { "type": "number" },
+        "adjustmentsAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "taxRatePct": { "type": "number" },
+        "taxJurisdictionName": { "type": "string", "maxLength": 200 },
+        "taxJurisdictionCode": { "type": "string", "maxLength": 50 },
+        "taxVerifiedBy": { "type": "string", "maxLength": 50 },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["DRAFT", "QUOTE_SENT", "REVIEWS", "ACCEPTED", "DECLINED", "EXPIRED", "ARCHIVED"] },
+        "validUntil": { "type": "string", "maxLength": 50 },
+        "paymentTermsNotes": { "type": "string", "maxLength": 2000 },
+        "sentAt": { "type": "string", "maxLength": 100 },
+        "openedAt": { "type": "string", "maxLength": 100 },
+        "acceptedAt": { "type": "string", "maxLength": 100 },
+        "declinedAt": { "type": "string", "maxLength": 100 },
+        "declineReason": { "type": "string", "maxLength": 1000 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientEmail": { "type": "string", "maxLength": 255 },
+        "clientPhone": { "type": "string", "maxLength": 50 },
+        "eventDate": { "type": "string", "maxLength": 50 },
+        "eventLocation": { "type": "string", "maxLength": 300 },
+        "eventType": { "type": "string", "maxLength": 100 },
+        "lineItems": { "type": "array" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "publicUuid", "truckId", "leadId", "packageNameSnapshot", "basePerHeadRate", "guestCount", "subtotalAmount", "totalAmount", "status", "validUntil", "clientName", "clientEmail", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct message thread or broadcast channel between foodies, food truck owners, or site admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["user_to_truck", "truck_to_truck", "broadcast_all_owners"] },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderRole": { "type": "string", "maxLength": 50 },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "recipientName": { "type": "string", "maxLength": 100 },
+        "recipientTruckId": { "type": "string", "maxLength": 128 },
+        "lastMessage": { "type": "string", "maxLength": 3000 },
+        "lastMessageAt": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "type", "lastMessage", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "Direct Message",
+      "description": "An individual message in a direct message or owner broadcast thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["foodie", "truck_owner", "super_admin", "location_admin"] },
+        "senderAvatar": { "type": "string", "maxLength": 1000 },
+        "senderTruckId": { "type": "string", "maxLength": 128 },
+        "senderTruckName": { "type": "string", "maxLength": 100 },
+        "recipientId": { "type": "string", "maxLength": 128 },
+        "recipientName": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "maxLength": 3000 },
+        "isBroadcast": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "conversationId", "senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Star ratings and feedback left by customers for food trucks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userPhoto": { "type": "string", "maxLength": 1000 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "source": { "type": "string", "enum": ["local", "google", "yelp"] },
+        "sourceUrl": { "type": "string", "maxLength": 1000 },
+        "sourceAuthorPhoto": { "type": "string", "maxLength": 1000 },
+        "relativePublishTimeDescription": { "type": "string", "maxLength": 100 },
+        "originalReviewId": { "type": "string", "maxLength": 256 },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "userId", "userName", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "A public update, daily special, or announcement posted by a food truck owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "truckLogo": { "type": "string", "maxLength": 1000 },
+        "truckCuisine": { "type": "string", "maxLength": 50 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "postType": { "type": "string", "enum": ["special", "announcement", "update", "location_alert"] },
+        "title": { "type": "string", "maxLength": 150 },
+        "content": { "type": "string", "maxLength": 3000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "specialPrice": { "type": "number" },
+        "locationName": { "type": "string", "maxLength": 150 },
+        "likesCount": { "type": "number" },
+        "likedBy": { "type": "array", "items": { "type": "string", "maxLength": 128 } },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "truckName", "ownerId", "postType", "title", "content", "createdAt", "updatedAt"]
+    },
+    "AdminBugLog": {
+      "title": "AdminBugLog",
+      "description": "Self-service user bug reports and automated runtime exceptions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporter_id": { "type": "string", "maxLength": 128 },
+        "reporter_email": { "type": "string", "maxLength": 255 },
+        "reporter_role": { "type": "string", "maxLength": 100 },
+        "source_type": { "type": "string", "enum": ["USER_SUBMISSION", "AUTOMATED_EXCEPTION"] },
+        "severity": { "type": "string", "enum": ["P1_BLOCKER", "P2_CRITICAL", "P3_MINOR", "P4_ENHANCEMENT"] },
+        "status": { "type": "string", "enum": ["OPEN", "INVESTIGATING", "IN_PROGRESS", "RESOLVED", "ARCHIVED"] },
+        "page_url": { "type": "string", "maxLength": 2048 },
+        "error_message": { "type": "string", "maxLength": 4096 },
+        "reproduction_steps": { "type": "string", "maxLength": 4096 },
+        "stack_trace": { "type": "string", "maxLength": 65536 },
+        "device_metadata": { "type": "object" },
+        "assigned_developer_id": { "type": "string", "maxLength": 128 },
+        "assigned_developer_name": { "type": "string", "maxLength": 255 },
+        "admin_notes": { "type": "string", "maxLength": 8192 },
+        "created_at": { "type": "number" },
+        "updated_at": { "type": "number" }
+      },
+      "required": ["id", "source_type", "severity", "status", "error_message", "created_at", "updated_at"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Accounting ledger transaction record generated upon booking approval or payment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "bookingRequestId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "amountCharged": { "type": "number" },
+        "status": { "type": "string", "enum": ["unpaid", "paid", "processing"] },
+        "paymentMethod": { "type": "string", "enum": ["stripe", "manual_cash", "none"] },
+        "processedAt": { "type": "number" }
+      },
+      "required": ["id", "bookingRequestId", "truckId", "truckName", "locationId", "amountCharged", "status", "paymentMethod", "processedAt"]
+    },
+    "LocationBalance": {
+      "title": "Location Balance",
+      "description": "Running financial ledger balance and revenue total for a location.",
+      "type": "object",
+      "properties": {
+        "locationId": { "type": "string", "maxLength": 128 },
+        "managerId": { "type": "string", "maxLength": 128 },
+        "totalRevenueEarned": { "type": "number" },
+        "availableBalance": { "type": "number" },
+        "lastPayoutDate": { "type": "number" }
+      },
+      "required": ["locationId", "managerId", "totalRevenueEarned", "availableBalance"]
+    },
+    "ShiftSchedule": {
+      "title": "Shift Schedule",
+      "description": "A synced shift availability block defined by a location admin for a specific location and stall number.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "stallNumber": { "type": "number" },
+        "shiftName": { "type": "string", "maxLength": 120 },
+        "pattern": { "type": "string", "enum": ["daily", "weekly", "custom"] },
+        "date": { "type": "string", "maxLength": 10 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "timeSlotKey": { "type": "string", "maxLength": 50 },
+        "daysOfWeek": { "type": "array", "items": { "type": "number" } },
+        "dailyFee": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "booked", "blocked", "inactive"] },
+        "isAvailable": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "locationId", "stallNumber", "shiftName", "pattern", "date", "startTime", "endTime", "status", "isAvailable", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Sales record or point-of-sale transaction for analytics aggregation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "stateTax": { "type": "number" },
+        "localTax": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "pending", "paid", "refunded"] },
+        "paymentMethod": { "type": "string", "maxLength": 50 },
+        "itemsCount": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "amount", "status"]
+    },
+    "Shift": {
+      "title": "Shift",
+      "description": "Shift booking or operating time block for food truck vendors.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "locationName": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 50 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["confirmed", "pending", "completed", "cancelled"] },
+        "fee": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "date", "status"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile or account entity for analytics user base tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 255 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "location_admin", "truck_owner", "foodie", "subscriber"] },
+        "emailVerified": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "email"]
+    },
+    "MarketingCampaign": {
+      "title": "MarketingCampaign",
+      "description": "Direct marketing and promotional email/push campaign dispatched to food truck followers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "campaignType": { "type": "string", "enum": ["exclusive_discount", "special_event", "loyalty_vip", "custom_message"] },
+        "subject": { "type": "string", "maxLength": 255 },
+        "headline": { "type": "string", "maxLength": 255 },
+        "messageBody": { "type": "string", "maxLength": 5000 },
+        "promoCode": { "type": "string", "maxLength": 50 },
+        "discountPercentage": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "targetAudience": { "type": "string", "enum": ["all_followers", "selected_foodies", "vip_diners", "catering_leads"] },
+        "recipientCount": { "type": "number" },
+        "recipientEmails": { "type": "array", "items": { "type": "string" } },
+        "expiresAt": { "type": "string", "maxLength": 50 },
+        "locationName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["draft", "dispatched", "scheduled"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "campaignType", "subject", "messageBody"]
+    },
+    "FoodieNote": {
+      "title": "FoodieNote",
+      "description": "Private CRM notes and preferences saved by a food truck owner regarding a specific follower.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 255 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "dietaryTags": { "type": "array", "items": { "type": "string" } },
+        "vipTag": { "type": "string", "maxLength": 50 },
+        "favoriteDish": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "truckId", "email"]
+    },
+    "OwnerNotification": {
+      "title": "OwnerNotification",
+      "description": "An in-app notification dispatched to a food truck owner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "maxLength": 50 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "bidId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "truckId", "type", "title", "message", "requestId", "isRead", "createdAt"]
+    },
+    "CateringEvent": {
+      "title": "CateringEvent",
+      "description": "A collaborative catering event contract consensus status record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "client_name": { "type": "string", "maxLength": 100 },
+        "event_date": { "type": "string", "maxLength": 100 },
+        "location_name": { "type": "string", "maxLength": 255 },
+        "status": { "type": "string", "maxLength": 50 },
+        "cancellation_reason": { "type": "string", "maxLength": 2000 },
+        "cancellation_requested_at": { "type": "string", "maxLength": 100 },
+        "cancellation_requested_by": { "type": "string", "maxLength": 100 },
+        "assigned_vendor_ids": { "type": "array", "items": { "type": "string" } },
+        "vendor_cancellation_approvals": { "type": "object" },
+        "vendors_approved": { "type": "array", "items": { "type": "string" } },
+        "vendors_fee_approved": { "type": "array", "items": { "type": "string" } },
+        "vendors_denied": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "status", "assigned_vendor_ids"]
+    },
+    "VisitorSession": {
+      "title": "VisitorSession",
+      "description": "Visitor session telemetry data for traffic analysis, bot detection, and Google Maps API usage tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "visitorToken": { "type": "string", "maxLength": 128 },
+        "landingPage": { "type": "string", "maxLength": 500 },
+        "currentPage": { "type": "string", "maxLength": 500 },
+        "referrer": { "type": "string", "maxLength": 1000 },
+        "device": { "type": "object" },
+        "location": { "type": "object" },
+        "mapsApiCallCount": { "type": "number" },
+        "isBot": { "type": "boolean" },
+        "botScore": { "type": "number" },
+        "firstSeenAt": { "type": "number" },
+        "lastActiveAt": { "type": "number" }
+      },
+      "required": ["id", "sessionId", "firstSeenAt", "lastActiveAt"]
+    },
+    "MapsApiUsageEvent": {
+      "title": "MapsApiUsageEvent",
+      "description": "Granular Google Maps API invocation log records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "service": { "type": "string", "maxLength": 50 },
+        "sourcePage": { "type": "string", "maxLength": 500 },
+        "action": { "type": "string", "maxLength": 100 },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "sessionId", "service", "timestamp"]
+    },
+    "NavigationConfig": {
+      "title": "NavigationConfig",
+      "description": "Navigation bar copy, icon mappings, and branding text configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "brandTitle": { "type": "string", "maxLength": 200 },
+        "brandSubtitle": { "type": "string", "maxLength": 200 },
+        "findFoodLabel": { "type": "string", "maxLength": 100 },
+        "findFoodShortLabel": { "type": "string", "maxLength": 50 },
+        "trucksLabel": { "type": "string", "maxLength": 100 },
+        "trucksShortLabel": { "type": "string", "maxLength": 50 },
+        "spotsLabel": { "type": "string", "maxLength": 100 },
+        "spotsShortLabel": { "type": "string", "maxLength": 50 },
+        "cateringLabel": { "type": "string", "maxLength": 100 },
+        "cateringShortLabel": { "type": "string", "maxLength": 50 },
+        "feedLabel": { "type": "string", "maxLength": 100 },
+        "feedShortLabel": { "type": "string", "maxLength": 50 },
+        "marketplaceLabel": { "type": "string", "maxLength": 100 },
+        "marketplaceShortLabel": { "type": "string", "maxLength": 50 },
+        "iconMappings": { "type": "object" },
+        "sectionOrder": { "type": "array", "items": { "type": "string", "maxLength": 128 } },
+        "itemOrderBySection": { "type": "object" },
+        "sectionLabels": { "type": "object" },
+        "itemOverrides": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 255 },
+        "updatedAt": { "type": ["number", "string"] }
+      },
+      "required": ["brandTitle", "findFoodLabel"]
+    },
+    "SiteCopyCms": {
+      "title": "SiteCopyCms",
+      "description": "Platform-wide editable copy blocks, titles, headers, and callouts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "section": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 1000 },
+        "subtitle": { "type": "string", "maxLength": 2000 },
+        "content": { "type": "string", "maxLength": 10000 },
+        "badge": { "type": "string", "maxLength": 200 },
+        "ctaText": { "type": "string", "maxLength": 200 },
+        "ctaLink": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "content"]
+    },
+    "KitchenLabel": {
+      "title": "KitchenLabel",
+      "description": "Simplified vector kitchen label stored by food truck operators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["prep", "item", "qr"] },
+        "sheetType": { "type": "string", "enum": ["avery_5160", "avery_5163"] },
+        "fontFamily": { "type": "string", "enum": ["sans", "mono", "serif"] },
+        "fontSizeScale": { "type": "number" },
+        "scaleToFit": { "type": "boolean" },
+        "showLogo": { "type": "boolean" },
+        "showBorderLine": { "type": "boolean" },
+        "showStorageTemp": { "type": "boolean" },
+        "prepDetails": { "type": "object" },
+        "itemDetails": { "type": "object" },
+        "qrDetails": { "type": "object" },
+        "logoUrl": { "type": "string", "maxLength": 2048 },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "name", "category", "sheetType"]
+    },
+    "FoodieTradingCard": {
+      "title": "FoodieTradingCard",
+      "description": "A food truck collector trading card unlocked and leveled up by a foodie through check-in visits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "truckId": { "type": "string", "maxLength": 128 },
+        "truckName": { "type": "string", "maxLength": 100 },
+        "cuisine": { "type": "string", "maxLength": 80 },
+        "visitCount": { "type": "number" },
+        "rarity": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond"] },
+        "serialNumber": { "type": "string", "maxLength": 16 },
+        "favoriteDish": { "type": "string", "maxLength": 120 },
+        "firstVisitedAt": { "type": "string", "maxLength": 64 },
+        "lastVisitedAt": { "type": "string", "maxLength": 64 },
+        "visitHistory": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "userId", "truckId", "truckName", "visitCount", "rarity", "firstVisitedAt", "lastVisitedAt", "updatedAt"]
+    },
+    "TruckCardTemplate": {
+      "title": "TruckCardTemplate",
+      "description": "Super Admin custom trading card template overrides for a specific food truck.",
+      "type": "object",
+      "properties": {
+        "truckId": { "type": "string", "maxLength": 128 },
+        "customSerial": { "type": "string", "maxLength": 16 },
+        "signatureDishOverride": { "type": "string", "maxLength": 120 },
+        "editionBadge": { "type": "string", "maxLength": 64 },
+        "cardArtUrl": { "type": "string", "maxLength": 2048 },
+        "isCollectable": { "type": "boolean" },
+        "bonusXpMultiplier": { "type": "number" },
+        "guaranteedMinRarity": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["truckId", "isCollectable", "bonusXpMultiplier", "updatedAt"]
+    },
+    "ClassifiedListing": {
+      "title": "ClassifiedListing",
+      "description": "A public classifieds listing for food trucks, trailers, commercial kitchen equipment, generators, or commissary space.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "price": { "type": "number" },
+        "priceType": { "type": "string", "enum": ["fixed", "obo", "lease_monthly", "contact"] },
+        "category": { "type": "string", "enum": ["trucks_trailers", "kitchen_equipment", "generators_parts_pos", "commissary_parking"] },
+        "condition": { "type": "string", "enum": ["new", "like_new", "good", "fair", "needs_work"] },
+        "city": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 32 },
+        "zipCode": { "type": "string", "maxLength": 20 },
+        "images": { "type": "array" },
+        "primaryImage": { "type": "string", "maxLength": 2048 },
+        "specs": { "type": "object" },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "sellerEmail": { "type": "string", "maxLength": 255 },
+        "sellerPhone": { "type": "string", "maxLength": 40 },
+        "sellerRole": { "type": "string", "enum": ["foodie", "truck_owner", "location_admin", "super_admin"] },
+        "allowPlatformMessages": { "type": "boolean" },
+        "showPhone": { "type": "boolean" },
+        "showEmail": { "type": "boolean" },
+        "externalUrl": { "type": "string", "maxLength": 1024 },
+        "status": { "type": "string", "enum": ["active", "sold", "pending", "flagged", "archived"] },
+        "isFeatured": { "type": "boolean" },
+        "viewsCount": { "type": "number" },
+        "inquiriesCount": { "type": "number" },
+        "moderationNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "title", "description", "price", "category", "condition", "city", "state", "sellerId", "sellerName", "sellerEmail", "status", "createdAt", "updatedAt"]
+    },
+    "ClassifiedInquiry": {
+      "title": "ClassifiedInquiry",
+      "description": "A prospective buyer inquiry or offer submitted on a classified ad listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "listingTitle": { "type": "string", "maxLength": 160 },
+        "listingImage": { "type": "string", "maxLength": 2048 },
+        "listingPrice": { "type": "number" },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "sellerEmail": { "type": "string", "maxLength": 255 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 120 },
+        "buyerEmail": { "type": "string", "maxLength": 255 },
+        "buyerPhone": { "type": "string", "maxLength": 40 },
+        "offerAmount": { "type": "number" },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["unread", "read", "replied", "archived"] },
+        "sellerReply": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "listingId", "listingTitle", "sellerId", "buyerName", "buyerEmail", "message", "status", "createdAt"]
+    },
+    "UserDashboardArrangement": {
+      "title": "UserDashboardArrangement",
+      "description": "Per-user persisted dashboard layout and view preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "appOrder": { "type": ["array", "null"], "items": { "type": "string" } },
+        "expandedNavGroups": { "type": "object" },
+        "customSubLinkOrder": { "type": "array", "items": { "type": "string" } },
+        "cateringViewMode": { "type": "string", "enum": ["GRID", "DENSE_ROWS", "CALENDAR"] },
+        "cateringListViewMode": { "type": "string", "enum": ["GRID", "DENSE_ROWS"] },
+        "googleCalendarSync": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["userId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "classified_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/ClassifiedListing" },
+      "description": "Public food truck and equipment classifieds listings posted by Foodie accounts and moderated by Super Admins."
+    },
+    "classified_inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ClassifiedInquiry" },
+      "description": "Buyer inquiries and offers sent to classified ad sellers."
+    },
+    "truck_card_templates/{truckId}": {
+      "schema": { "$ref": "#/entities/TruckCardTemplate" },
+      "description": "Super Admin per-truck trading card visual and XP multiplier overrides."
+    },
+    "foodie_trading_cards/{cardId}": {
+      "schema": { "$ref": "#/entities/FoodieTradingCard" },
+      "description": "Foodie collector trading cards tracking truck visits, rarity tiers, and dish logs."
+    },
+    "kitchen_labels/{labelId}": {
+      "schema": { "$ref": "#/entities/KitchenLabel" },
+      "description": "Saved kitchen label templates for Avery 5160 and 5163 sheets."
+    },
+    "site_copy_cms/{copyId}": {
+      "schema": { "$ref": "#/entities/SiteCopyCms" },
+      "description": "Platform-wide site copy blocks and editable text sections."
+    },
+    "navigation_config/{configId}": {
+      "schema": { "$ref": "#/entities/NavigationConfig" },
+      "description": "Navigation bar customizable labels, icon mappings, and branding text."
+    },
+    "visitor_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VisitorSession" },
+      "description": "Visitor session telemetry and Maps API usage records."
+    },
+    "maps_api_events/{eventId}": {
+      "schema": { "$ref": "#/entities/MapsApiUsageEvent" },
+      "description": "Google Maps API usage event logs."
+    },
+    "marketing_campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/MarketingCampaign" },
+      "description": "Direct marketing promotions and promo alerts dispatched by food truck owners to followers."
+    },
+    "foodie_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/FoodieNote" },
+      "description": "Private owner CRM notes and dietary preferences for subscribed diners."
+    },
+    "sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Point-of-sale transactions and ledger entries for sales analytics."
+    },
+    "shifts/{shiftId}": {
+      "schema": { "$ref": "#/entities/Shift" },
+      "description": "Operational shift assignments and spot schedules for shifts analytics."
+    },
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Registered platform accounts and profile telemetry for user growth analytics."
+    },
+    "shift_schedules/{shiftScheduleId}": {
+      "schema": { "$ref": "#/entities/ShiftSchedule" },
+      "description": "Recurring shift availability blocks defined by location admins for designated stalls."
+    },
+    "admin_bug_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminBugLog" },
+      "description": "Bug report and runtime exception tracking collection."
+    },
+    "transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Automated payment and ledger transaction invoices."
+    },
+    "location_balances/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationBalance" },
+      "description": "Location financial ledger summary and available payout balance."
+    },
+    "owners/{ownerId}": {
+      "schema": { "$ref": "#/entities/Owner" },
+      "description": "Owner profiles."
+    },
+    "trucks/{truckId}": {
+      "schema": { "$ref": "#/entities/Truck" },
+      "description": "Food truck profiles."
+    },
+    "locations/{locationId}": {
+      "schema": { "$ref": "#/entities/Location" },
+      "description": "Locations for food trucks."
+    },
+    "schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Schedules linking trucks and locations with compound indexes on (truckId, date, status)."
+    },
+    "bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Bookings collection linking trucks and locations with Firestore compound indexed queries on (truckId, date, status) to optimize read costs."
+    },
+    "booking_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/BookingRequest" },
+      "description": "Event-driven booking requests and multi-truck catering RFP inquiry queue documents."
+    },
+    "truckSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/TruckSubscription" },
+      "description": "Diner subscriptions for truck location alerts."
+    },
+    "emailNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/EmailNotification" },
+      "description": "Automated email notification records dispatched to subscribers."
+    },
+    "cateringRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CateringRequest" },
+      "description": "Client catering inquiries and RFPs."
+    },
+    "cateringDispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/CateringDispatch" },
+      "description": "Dispatches from admin to food trucks."
+    },
+    "cateringBids/{bidId}": {
+      "schema": { "$ref": "#/entities/CateringBid" },
+      "description": "Proposals submitted by food trucks."
+    },
+    "cateringMenuPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/CateringMenuPackage" },
+      "description": "Saved catering package templates created by food trucks."
+    },
+    "cateringInvoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/CateringInvoice" },
+      "description": "Invoices generated for awarded catering requests."
+    },
+    "cateringRFPMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CateringRFPMessage" },
+      "description": "Clarification messages between clients and food truck vendors."
+    },
+    "cateringChangeOrders/{changeOrderId}": {
+      "schema": { "$ref": "#/entities/CateringChangeOrder" },
+      "description": "Change orders submitted post contract award."
+    },
+    "cateringInvoiceTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/InvoiceCustomizerConfig" },
+      "description": "Branded invoice visual templates per food truck."
+    },
+    "manualLeads/{leadId}": {
+      "schema": { "$ref": "#/entities/ManualLead" },
+      "description": "Manual CRM leads captured via phone, direct email, or social DM."
+    },
+    "manualQuotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/ManualQuote" },
+      "description": "Quotes compiled and dispatched for manual CRM leads."
+    },
+    "conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct message threads between users, food trucks, and all-owner broadcasts."
+    },
+    "directMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Individual messages in direct or broadcast chat channels."
+    },
+    "reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer star ratings and written reviews for food trucks."
+    },
+    "posts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "Community social updates, daily specials, and announcements posted by food truck owners."
+    },
+    "ownerNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/OwnerNotification" },
+      "description": "In-app notifications and alerts stored for food truck owners."
+    },
+    "catering_events/{eventId}": {
+      "schema": { "$ref": "#/entities/CateringEvent" },
+      "description": "Consensus state tracking documents for active catering cancellations and events."
+    },
+    "ghost_claim_requests/{claimId}": {
+      "schema": "object",
+      "description": "Ownership claim requests submitted for Ghost Food Trucks and Ghost Locations awaiting Super Admin approval."
+    },
+    "truck_booking_history/{historyId}": {
+      "schema": "object",
+      "description": "Permanent searchable archival log tracking historical food truck bookings, shifts, and sightings across cities."
+    },
+    "user_dashboard_arrangements/{userId}": {
+      "schema": { "$ref": "#/entities/UserDashboardArrangement" },
+      "description": "Per-user persisted dashboard arrangements, navigation layout, and Catering & Bids view mode preferences."
+    }
+  }
+}
+
+
+
