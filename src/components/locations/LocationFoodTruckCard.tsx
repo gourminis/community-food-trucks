@@ -112,10 +112,6 @@ export function LocationFoodTruckCard({
     const activeOffer = getActiveSpecialOfferLabel(primaryTruck, primarySchedule);
     if (activeOffer) return activeOffer;
 
-    if (primarySchedule?.notes && primarySchedule.notes.toLowerCase().includes('off')) {
-      return primarySchedule.notes;
-    }
-
     if (location.sponsoredPerks && location.sponsoredPerks.length > 0) {
       const activePerk = location.sponsoredPerks.find(p => p.isActive);
       if (activePerk) {
