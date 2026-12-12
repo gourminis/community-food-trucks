@@ -534,6 +534,8 @@ export function FoodTruckMap({
 
   const locationSchedulesRef = useRef(locationSchedulesMap);
   locationSchedulesRef.current = locationSchedulesMap;
+  const locationsDictRef = useRef(locations);
+  locationsDictRef.current = locations;
   const trucksRef = useRef(trucks);
   trucksRef.current = trucks;
   const onSelectShiftRef = useRef(onSelectShift);
@@ -725,10 +727,10 @@ export function FoodTruckMap({
     };
 
     (window as any).__openLocationModal = (locationId: string) => {
-      const locData = locationSchedulesRef.current[locationId];
-      if (!locData || !locData.location) return;
+      const loc = locationSchedulesRef.current[locationId]?.location || locationsDictRef.current[locationId];
+      if (!loc) return;
       if (onSelectLocationRef.current) {
-        onSelectLocationRef.current(locData.location);
+        onSelectLocationRef.current(loc);
       }
     };
 
@@ -890,66 +892,94 @@ export function FoodTruckMap({
 
     if (clustererRef.current) {
       clustererRef.current.clearMarkers();
+      clustererRef.current = null;
     }
     markersRef.current.forEach(m => {
       try { m.setMap(null); } catch (_) {}
     });
     markersRef.current = [];
 
+    const fitMarkersCleanly = (positions: Array<{ lat: number; lng: number }>) => {
+      if (positions.length === 0) return;
+      if (positions.length === 1) {
+        map.setCenter(positions[0]);
+        map.setZoom(14);
+        return;
+      }
+      const b = new google.maps.LatLngBounds();
+      positions.forEach((p) => b.extend(p));
+      if (!b.isEmpty()) {
+        map.fitBounds(b, { top: 48, bottom: 48, left: 48, right: 48 });
+      }
+    };
+
+    const attachMarkersToMap = (createdMarkers: any[]) => {
+      if (createdMarkers.length >= 25) {
+        // Only use MarkerClusterer for dense maps (25+ pins); let clusterer own setMap exclusively
+        clustererRef.current = new MarkerClusterer({ map, markers: createdMarkers });
+      } else {
+        createdMarkers.forEach((m) => m.setMap(map));
+      }
+    };
+
     if (activeLocationsList.length === 0) {
       if (fallbackLocationsList.length > 0) {
-        const bounds = new google.maps.LatLngBounds();
+        const positions: Array<{ lat: number; lng: number }> = [];
         fallbackLocationsList.forEach(loc => {
           if (typeof loc.latitude === 'number' && typeof loc.longitude === 'number') {
             const position = { lat: loc.latitude, lng: loc.longitude };
-            bounds.extend(position);
+            positions.push(position);
 
             const markerIcon = getTruckMarkerIcon(undefined, 'LOCATION_ONLY', false);
 
             const marker = new google.maps.Marker({
               position,
-              map,
               title: loc.name,
-              icon: markerIcon
+              icon: markerIcon,
+              optimized: false,
+              zIndex: 50
             });
 
             marker.addListener('click', () => {
-              if (infoWindowRef.current) {
-                const contentString = `
-                  <div style="padding: 10px; max-width: 240px; font-family: system-ui, sans-serif;">
-                    <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">${loc.zone || 'Regional Hub'}</div>
-                    <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px;">${loc.name}</div>
-                    <div style="font-size: 12px; color: #475569; margin-top: 4px;">${loc.address}</div>
-                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; font-style: italic;">
-                      No food trucks currently parked at this location.
-                    </div>
-                  </div>
-                `;
-                infoWindowRef.current.setContent(contentString);
-                infoWindowRef.current.open(map, marker);
+              if (!infoWindowRef.current) {
+                infoWindowRef.current = new google.maps.InfoWindow();
               }
+              const contentString = `
+                <div style="padding: 10px; max-width: 250px; font-family: system-ui, sans-serif;">
+                  <div style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">${loc.zone || 'Regional Hub'}</div>
+                  <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px;">${loc.name}</div>
+                  <div style="font-size: 12px; color: #475569; margin-top: 4px;">${loc.address}</div>
+                  ${onSelectLocationRef.current ? `
+                    <div style="margin-top: 8px;">
+                      <button
+                        type="button"
+                        onclick="window.__openLocationModal && window.__openLocationModal('${loc.id}')"
+                        style="font-size: 11px; font-weight: 800; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 5px 10px; cursor: pointer; width: 100%;"
+                      >
+                        🔍 View Location Details
+                      </button>
+                    </div>
+                  ` : ''}
+                  <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; font-style: italic;">
+                    No food trucks currently parked at this location.
+                  </div>
+                </div>
+              `;
+              infoWindowRef.current.setContent(contentString);
+              infoWindowRef.current.open({ anchor: marker, map });
             });
 
             markersRef.current.push(marker);
           }
         });
 
-        if (markersRef.current.length > 0) {
-          if (!clustererRef.current) {
-            clustererRef.current = new MarkerClusterer({ map, markers: markersRef.current });
-          } else {
-            clustererRef.current.addMarkers(markersRef.current);
-          }
-        }
-
-        if (!bounds.isEmpty()) {
-          map.fitBounds(bounds);
-        }
+        attachMarkersToMap(markersRef.current);
+        fitMarkersCleanly(positions);
       }
       return;
     }
 
-    const bounds = new google.maps.LatLngBounds();
+    const positions: Array<{ lat: number; lng: number }> = [];
 
     activeLocationsList.forEach(({ location, schedules: locScheds }) => {
       const lat = location.latitude ?? BELLEVUE_CENTER.lat;
@@ -962,7 +992,7 @@ export function FoodTruckMap({
       if (legendFilter === 'ACTIVE_NOW' && locStatus !== 'ACTIVE_NOW') return;
       if (legendFilter === 'SCHEDULED_LATER' && locStatus !== 'SCHEDULED_LATER') return;
 
-      bounds.extend(position);
+      positions.push(position);
 
       const isSelected = locScheds.some(s => s.id === selectedScheduleId);
       const primaryTruck = trucks[locScheds[0]?.truckId];
@@ -971,14 +1001,14 @@ export function FoodTruckMap({
         .map(s => trucks[s.truckId]?.name || 'Food Truck')
         .join(', ');
 
-      const markerIcon = getTruckMarkerIcon(primaryTruck, locStatus, isSelected);
+      const markerIcon = getTruckMarkerIcon(primaryTruck, locStatus, false);
 
       const marker = new google.maps.Marker({
         position,
-        map,
         title: `${location.name} - ${truckNames}`,
-        animation: isSelected ? google.maps.Animation.BOUNCE : undefined,
-        icon: markerIcon
+        icon: markerIcon,
+        optimized: false,
+        zIndex: isSelected ? 1000 : 200
       });
 
       (marker as any).__scheduleIds = locScheds.map(s => s.id);
@@ -988,11 +1018,12 @@ export function FoodTruckMap({
           onSelectScheduleRef.current(locScheds[0].id);
         }
 
-        if (infoWindowRef.current) {
-          const contentString = buildGoogleMapsRosterHtml(locScheds, location);
-          infoWindowRef.current.setContent(contentString);
-          infoWindowRef.current.open(map, marker);
+        if (!infoWindowRef.current) {
+          infoWindowRef.current = new google.maps.InfoWindow();
         }
+        const contentString = buildGoogleMapsRosterHtml(locScheds, location);
+        infoWindowRef.current.setContent(contentString);
+        infoWindowRef.current.open({ anchor: marker, map });
       });
 
       markersRef.current.push(marker);
@@ -1005,74 +1036,64 @@ export function FoodTruckMap({
           return;
         }
         const position = { lat: loc.latitude, lng: loc.longitude };
-        bounds.extend(position);
+        positions.push(position);
 
         const markerIcon = getTruckMarkerIcon(undefined, 'LOCATION_ONLY', false);
         const marker = new google.maps.Marker({
           position,
-          map,
           title: loc.name,
-          icon: markerIcon
+          icon: markerIcon,
+          optimized: false,
+          zIndex: 50
         });
 
         marker.addListener('click', () => {
-          if (infoWindowRef.current) {
-            const isGhostHub = Boolean(loc.isGhost || loc.managerUserId === 'GHOST_UNCLAIMED');
-            const contentString = `
-              <div style="padding: 10px; max-width: 255px; font-family: system-ui, sans-serif;">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                  <div style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase;">${loc.zone || `${loc.city || 'Regional'} Hub`}</div>
-                  ${isGhostHub ? `<span style="background: #fef3c7; color: #92400e; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 9999px;">Community Hub</span>` : ''}
-                </div>
-                <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 3px;">${loc.name}</div>
-                <div style="font-size: 12px; color: #475569; margin-top: 3px;">${loc.address}</div>
-                ${onSelectLocationRef.current ? `
-                  <div style="margin-top: 8px;">
-                    <button
-                      type="button"
-                      onclick="window.__openLocationModal && window.__openLocationModal('${loc.id}')"
-                      style="font-size: 11px; font-weight: 800; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 4px 10px; cursor: pointer; width: 100%;"
-                    >
-                      🔍 View Location Details
-                    </button>
-                  </div>
-                ` : ''}
-                <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; font-style: italic;">
-                  No food trucks currently scheduled at this hub.
-                </div>
-              </div>
-            `;
-            infoWindowRef.current.setContent(contentString);
-            infoWindowRef.current.open(map, marker);
+          if (!infoWindowRef.current) {
+            infoWindowRef.current = new google.maps.InfoWindow();
           }
+          const isGhostHub = Boolean(loc.isGhost || loc.managerUserId === 'GHOST_UNCLAIMED');
+          const contentString = `
+            <div style="padding: 10px; max-width: 255px; font-family: system-ui, sans-serif;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <div style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase;">${loc.zone || `${loc.city || 'Regional'} Hub`}</div>
+                ${isGhostHub ? `<span style="background: #fef3c7; color: #92400e; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 9999px;">Community Hub</span>` : ''}
+              </div>
+              <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 3px;">${loc.name}</div>
+              <div style="font-size: 12px; color: #475569; margin-top: 3px;">${loc.address}</div>
+              ${onSelectLocationRef.current ? `
+                <div style="margin-top: 8px;">
+                  <button
+                    type="button"
+                    onclick="window.__openLocationModal && window.__openLocationModal('${loc.id}')"
+                    style="font-size: 11px; font-weight: 800; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 4px 10px; cursor: pointer; width: 100%;"
+                  >
+                    🔍 View Location Details
+                  </button>
+                </div>
+              ` : ''}
+              <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; font-style: italic;">
+                No food trucks currently scheduled at this hub.
+              </div>
+            </div>
+          `;
+          infoWindowRef.current.setContent(contentString);
+          infoWindowRef.current.open({ anchor: marker, map });
         });
 
         markersRef.current.push(marker);
       });
     }
 
-    if (markersRef.current.length > 0) {
-      if (!clustererRef.current) {
-        clustererRef.current = new MarkerClusterer({ map, markers: markersRef.current });
-      } else {
-        clustererRef.current.addMarkers(markersRef.current);
-      }
-    }
-
-    if (!bounds.isEmpty()) {
-      map.fitBounds(bounds);
-      if (markersRef.current.length === 1) {
-        map.setZoom(14);
-      }
-    }
+    attachMarkersToMap(markersRef.current);
+    fitMarkersCleanly(positions);
   }, [useGoogleMaps, googleMapVersion, activeLocationsList, fallbackLocationsList, unscheduledLocationsList, trucks, legendFilter, todayStr]);
 
-  // Lightweight effect to update marker bounce animation without re-instantiating markers or destroying InfoWindow
+  // Lightweight effect to elevate selected marker zIndex without bouncing/blinking or destroying InfoWindow
   useEffect(() => {
     if (!useGoogleMaps || googleMapVersion === 0 || markersRef.current.length === 0 || !(window as any).google?.maps) return;
     markersRef.current.forEach(m => {
-      const isSelected = selectedScheduleId && (m as any).__scheduleIds?.includes(selectedScheduleId);
-      m.setAnimation(isSelected ? google.maps.Animation.BOUNCE : null);
+      const isSelected = Boolean(selectedScheduleId && (m as any).__scheduleIds?.includes(selectedScheduleId));
+      m.setZIndex(isSelected ? 1000 : ((m as any).__scheduleIds ? 200 : 50));
     });
   }, [selectedScheduleId, useGoogleMaps, googleMapVersion]);
 
