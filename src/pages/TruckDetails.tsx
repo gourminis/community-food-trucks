@@ -705,39 +705,61 @@ export function TruckDetails() {
                 </div>
 
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  {currentUserRole === 'foodie'
-                    ? `Contact ${truck.name} directly for live schedule updates, dietary questions, menu specials, or catering inquiries.`
-                    : `Contact ${truck.name} directly for live schedule updates, dietary questions, or catering inquiries. Food truck owners can also connect vendor-to-vendor or broadcast across the Bellevue owner network.`}
+                  {!currentUser
+                    ? `Sign in or create a free Foodie account to message ${truck.name} directly so the owner can reply right back to your inbox.`
+                    : currentUserRole === 'foodie'
+                      ? `Contact ${truck.name} directly for live schedule updates, dietary questions, menu specials, or catering inquiries.`
+                      : `Contact ${truck.name} directly for live schedule updates, dietary questions, or catering inquiries. Food truck owners can also connect vendor-to-vendor or broadcast across the Bellevue owner network.`}
                 </p>
 
                 <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChatInitialTab('user_to_truck');
-                      setIsChatModalOpen(true);
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition-all shadow-sm cursor-pointer"
-                  >
-                    <MessageSquare className="h-4 w-4" />
-                    <span>Message Owner Now</span>
-                  </button>
-
-                  {/* 2. IMPLEMENT AN EXPLICIT SECURITY FILTER GATE:
-                      Hide restricted administrative action buttons for foodie accounts */}
-                  {currentUserRole !== 'foodie' && (
-                    <div className="pt-1">
+                  {currentUser ? (
+                    <>
                       <button
                         type="button"
                         onClick={() => {
-                          setChatInitialTab('truck_to_truck');
+                          setChatInitialTab('user_to_truck');
                           setIsChatModalOpen(true);
                         }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700/80 text-emerald-300 border border-slate-700 transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition-all shadow-sm cursor-pointer"
                       >
-                        <TruckIcon className="h-3.5 w-3.5" />
-                        <span>Truck to Truck (Vendor Chat)</span>
+                        <MessageSquare className="h-4 w-4" />
+                        <span>Message Owner Now</span>
                       </button>
+
+                      {/* 2. IMPLEMENT AN EXPLICIT SECURITY FILTER GATE:
+                          Hide restricted administrative action buttons for foodie accounts */}
+                      {currentUserRole !== 'foodie' && (
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChatInitialTab('truck_to_truck');
+                              setIsChatModalOpen(true);
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700/80 text-emerald-300 border border-slate-700 transition-colors cursor-pointer"
+                          >
+                            <TruckIcon className="h-3.5 w-3.5" />
+                            <span>Truck to Truck (Vendor Chat)</span>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <Link
+                        to={`/auth?mode=signup&redirect=${encodeURIComponent(`/trucks/${truck.id}`)}`}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-slate-950 transition-all shadow-sm"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                        <span>Create Free Foodie Account to Chat</span>
+                      </Link>
+                      <Link
+                        to={`/auth?mode=login&redirect=${encodeURIComponent(`/trucks/${truck.id}`)}`}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700 transition-colors"
+                      >
+                        <span>Already registered? Sign In</span>
+                      </Link>
                     </div>
                   )}
                 </div>

@@ -100,6 +100,7 @@ import { Breadcrumb } from './components/navigation/Breadcrumb';
 import { SeoHeadManager } from './components/seo/SeoHeadManager';
 import { MasterEntryPortal } from './pages/MasterEntryPortal';
 import { LocationAdminNotificationToast } from './components/notifications/LocationAdminNotificationToast';
+import { LiveMessengerPopupToast } from './components/notifications/LiveMessengerPopupToast';
 import { MobileLayoutProvider } from './context/MobileLayoutContext';
 
 const Home = lazy(() => import('./pages/Home').then(m => ({ default: m.Home })));
@@ -461,6 +462,7 @@ function AppLayout() {
         </div>
       </main>
       <LocationAdminNotificationToast />
+      <LiveMessengerPopupToast />
     </div>
   );
 }

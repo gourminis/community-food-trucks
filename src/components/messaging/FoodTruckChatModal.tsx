@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   X, 
   Send, 
@@ -10,7 +11,10 @@ import {
   User as UserIcon, 
   CheckCheck, 
   ShieldCheck,
-  AlertCircle
+  AlertCircle,
+  Lock,
+  UserPlus,
+  LogIn
 } from 'lucide-react';
 import { useAuth } from '../../firebase';
 import { Truck, DirectMessage, ConversationType } from '../../types';
@@ -34,6 +38,9 @@ export function FoodTruckChatModal({
   // 1. POSITION NATIVE INITIALIZATION GUARDS:
   // Evaluate logged-in user's role variables cleanly at the absolute top of the source component
   const { currentUser, userProfile, isTruckOwner, isSuperAdmin, role } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isAuthenticated = Boolean(currentUser?.uid);
   const currentUserRole = userProfile?.role || role || (isTruckOwner ? 'truck_owner' : isSuperAdmin ? 'super_admin' : 'foodie');
 
   const [activeTab, setActiveTab] = useState<ConversationType>(() => {
@@ -125,9 +132,17 @@ export function FoodTruckChatModal({
     setTargetTruck(truck);
   }, [truck]);
 
-  // Load conversation thread ID and set up real-time listener (strictly read-only on idle)
+  // Load conversation thread ID and set up real-time listener (authenticated users only)
   useEffect(() => {
     if (!isOpen) return;
+
+    if (!currentUser?.uid) {
+      setMessages([]);
+      setConversationId('');
+      setLoading(false);
+      setError('');
+      return;
+    }
 
     let unsubscribe: (() => void) | undefined;
 
@@ -135,13 +150,7 @@ export function FoodTruckChatModal({
       setLoading(true);
       setError('');
 
-      let storedGuestId = localStorage.getItem('bellevue_guest_id');
-      if (!storedGuestId) {
-        storedGuestId = Math.random().toString(36).substring(2, 9);
-        localStorage.setItem('bellevue_guest_id', storedGuestId);
-      }
-      const currentSenderId = currentUser?.uid || `guest_${storedGuestId}`;
-
+      const currentSenderId = currentUser.uid;
       const targetId = targetTruck.id || targetTruck.ownerId || 'owner';
       const effectiveTab = (currentUserRole === 'foodie' && activeTab === 'truck_to_truck')
         ? 'user_to_truck'
@@ -152,10 +161,18 @@ export function FoodTruckChatModal({
       setConversationId(convId);
 
       // Real-time Firestore subscription (Read-Only)
-      unsubscribe = messagingService.subscribeToMessages(convId, (fetchedMsgs) => {
-        setMessages(fetchedMsgs);
-        setLoading(false);
-      });
+      unsubscribe = messagingService.subscribeToMessages(
+        convId,
+        (fetchedMsgs) => {
+          setMessages(fetchedMsgs);
+          setLoading(false);
+        },
+        (err) => {
+          console.error('Real-time chat subscription error:', err);
+          setError('Unable to load chat channel right now. Please refresh or try again.');
+          setLoading(false);
+        }
+      );
     } catch (err: any) {
       console.error('Failed to initialize real-time chat:', err);
       setError('Could not connect to real-time chat. Please try again.');
@@ -174,7 +191,7 @@ export function FoodTruckChatModal({
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim() || !conversationId) return;
+    if (!currentUser?.uid || !inputText.trim() || !conversationId) return;
 
     const textToSend = inputText.trim();
     setInputText('');
@@ -185,7 +202,7 @@ export function FoodTruckChatModal({
     }
 
     try {
-      const currentSenderId = currentUser?.uid || `guest_${localStorage.getItem('bellevue_guest_id') || 'anon'}`;
+      const currentSenderId = currentUser.uid;
       const senderRole = isTruckOwner ? 'truck_owner' : isSuperAdmin ? 'super_admin' : 'foodie';
 
       await messagingService.sendMessage({
@@ -208,6 +225,75 @@ export function FoodTruckChatModal({
   };
 
   if (!isOpen) return null;
+
+  const returnPath = encodeURIComponent(`${location.pathname}${location.search}`);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">
+        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+          <div className="bg-slate-900 text-white p-5 relative flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+              aria-label="Close chat modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300 shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div className="pr-8">
+              <h3 className="text-base font-bold text-white leading-tight">
+                Sign In to Message {targetTruck.name}
+              </h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Free Foodie account required for direct two-way chat
+              </p>
+            </div>
+          </div>
+
+          <div className="p-6 space-y-4">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed space-y-2">
+              <p className="font-semibold text-slate-800">
+                Why do I need an account to message a truck?
+              </p>
+              <p>
+                Direct Owner Messenger connects you directly to the truck&apos;s live inbox. Registering a free Foodie account lets <span className="font-semibold text-slate-800">{targetTruck.name}</span> reply right back to you with instant notifications and keeps your conversation history saved.
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate(`/auth?mode=signup&redirect=${returnPath}`);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors shadow-sm cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Create Free Foodie Account</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate(`/auth?mode=login&redirect=${returnPath}`);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 transition-colors cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In to Existing Account</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-in fade-in duration-200">

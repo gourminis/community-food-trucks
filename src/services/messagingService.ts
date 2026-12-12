@@ -238,7 +238,11 @@ export const messagingService = {
   /**
    * Real-time listener for direct messages in a given conversation ID (Read-only, no index failure)
    */
-  subscribeToMessages(conversationId: string, callback: (messages: DirectMessage[]) => void): Unsubscribe {
+  subscribeToMessages(
+    conversationId: string,
+    callback: (messages: DirectMessage[]) => void,
+    onError?: (error: unknown) => void
+  ): Unsubscribe {
     const q = query(
       collection(db, MESSAGES_COLLECTION),
       where('conversationId', '==', conversationId)
@@ -260,6 +264,7 @@ export const messagingService = {
       callback(msgs);
     }, (error) => {
       console.warn(`[messagingService] Notice for conversation ${conversationId}:`, error);
+      if (onError) onError(error);
     });
   },
 

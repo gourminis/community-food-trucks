@@ -44,6 +44,15 @@ service cloud.firestore {
         id.matches('^[a-zA-Z0-9_-]+$');
     }
 
+    function isValidEmailKeyId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 256 &&
+        id != '.' &&
+        id.matches('^[a-zA-Z0-9@._+-]+$') &&
+        !id.matches('.*\\.\\..*');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -2165,7 +2174,7 @@ service cloud.firestore {
     }
 
     match /foodie_subscribers/{subscriberId} {
-      allow get: if isValidLongId(subscriberId) && isSignedIn() && (
+      allow get: if isValidEmailKeyId(subscriberId) && isSignedIn() && (
         isSuperAdmin() ||
         existing().get('uid', '') == request.auth.uid ||
         existing().get('userId', '') == request.auth.uid ||
@@ -2177,23 +2186,23 @@ service cloud.firestore {
         existing().get('userId', '') == request.auth.uid ||
         matchesVerifiedEmail(existing(), 'email')
       );
-      allow create: if isValidLongId(subscriberId) && isSignedIn() && (
+      allow create: if isValidEmailKeyId(subscriberId) && isSignedIn() && (
         isSuperAdmin() ||
         incoming().get('uid', request.auth.uid) == request.auth.uid ||
         matchesVerifiedEmail(incoming(), 'email')
       ) && isOptionalString(incoming(), 'email', 255);
-      allow update: if isValidLongId(subscriberId) && isSignedIn() && (
+      allow update: if isValidEmailKeyId(subscriberId) && isSignedIn() && (
         isSuperAdmin() ||
         ((existing().get('uid', '') == request.auth.uid ||
           existing().get('userId', '') == request.auth.uid ||
           matchesVerifiedEmail(existing(), 'email')) &&
           incoming().get('uid', existing().get('uid', '')) == existing().get('uid', ''))
       ) && isOptionalString(incoming(), 'email', 255);
-      allow delete: if isValidLongId(subscriberId) && isSuperAdmin();
+      allow delete: if isValidEmailKeyId(subscriberId) && isSuperAdmin();
     }
 
     match /user_crm_preferences/{prefId} {
-      allow get: if isValidLongId(prefId) && isSignedIn() && (
+      allow get: if isValidEmailKeyId(prefId) && isSignedIn() && (
         isSuperAdmin() ||
         existing().get('uid', '') == request.auth.uid ||
         matchesVerifiedEmail(existing(), 'email')
@@ -2203,49 +2212,49 @@ service cloud.firestore {
         existing().get('uid', '') == request.auth.uid ||
         matchesVerifiedEmail(existing(), 'email')
       );
-      allow create: if isValidLongId(prefId) && isSignedIn() &&
+      allow create: if isValidEmailKeyId(prefId) && isSignedIn() &&
         isValidConfigPayload(incoming()) && (
           isSuperAdmin() ||
           incoming().get('uid', request.auth.uid) == request.auth.uid ||
           matchesVerifiedEmail(incoming(), 'email')
         );
-      allow update: if isValidLongId(prefId) && isSignedIn() &&
+      allow update: if isValidEmailKeyId(prefId) && isSignedIn() &&
         isValidConfigPayload(incoming()) && (
           isSuperAdmin() ||
           ((existing().get('uid', '') == request.auth.uid ||
             matchesVerifiedEmail(existing(), 'email')) &&
             incoming().get('uid', existing().get('uid', '')) == existing().get('uid', ''))
         );
-      allow delete: if isValidLongId(prefId) && isSuperAdmin();
+      allow delete: if isValidEmailKeyId(prefId) && isSuperAdmin();
     }
 
     match /foodie_notes/{noteId} {
-      allow get: if isValidLongId(noteId) &&
+      allow get: if isValidEmailKeyId(noteId) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
       allow list: if isSignedIn() &&
         (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
-      allow create: if isValidLongId(noteId) && isValidConfigPayload(incoming()) &&
+      allow create: if isValidEmailKeyId(noteId) && isValidConfigPayload(incoming()) &&
         (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin()) &&
         isOptionalString(incoming(), 'notes', 4000);
-      allow update: if isValidLongId(noteId) && isValidConfigPayload(incoming()) &&
+      allow update: if isValidEmailKeyId(noteId) && isValidConfigPayload(incoming()) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
         incoming().get('truckId', '') == existing().get('truckId', '') &&
         isOptionalString(incoming(), 'notes', 4000);
-      allow delete: if isValidLongId(noteId) &&
+      allow delete: if isValidEmailKeyId(noteId) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
     }
 
     match /truck_crm_contacts/{docId} {
-      allow get: if isValidLongId(docId) &&
+      allow get: if isValidEmailKeyId(docId) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
       allow list: if isSignedIn() &&
         (isSuperAdmin() || isTruckOwner(existing().get('truckId', '')));
-      allow create: if isValidLongId(docId) && isValidConfigPayload(incoming()) &&
+      allow create: if isValidEmailKeyId(docId) && isValidConfigPayload(incoming()) &&
         (isTruckOwner(incoming().get('truckId', '')) || isSuperAdmin());
-      allow update: if isValidLongId(docId) && isValidConfigPayload(incoming()) &&
+      allow update: if isValidEmailKeyId(docId) && isValidConfigPayload(incoming()) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin()) &&
         incoming().get('truckId', '') == existing().get('truckId', '');
-      allow delete: if isValidLongId(docId) &&
+      allow delete: if isValidEmailKeyId(docId) &&
         (isTruckOwner(existing().get('truckId', '')) || isSuperAdmin());
     }
 
