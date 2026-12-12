@@ -11,6 +11,7 @@ import { AddToCalendarButton } from '../calendar/AddToCalendarButton';
 import { RemindMeButton } from '../calendar/RemindMeButton';
 import { getTruckCoverImage, getTruckLogoImage } from '../../utils/defaultImages';
 import { formatTimeRange12h } from '../../utils/timeUtils';
+import { getActiveSpecialOfferLabel } from '../../utils/specialOfferUtils';
 
 interface ShiftBookingDetailModalProps {
   schedule: Schedule | null;
@@ -52,10 +53,7 @@ export function ShiftBookingDetailModal({
       })
     : 'Upcoming Scheduled Stop';
 
-  const promoDeal = (schedule as any)?.promoDeal || 
-                    (schedule as any)?.specialOffer || 
-                    truck?.promotionalBadge || 
-                    truck?.promoBannerText;
+  const promoDeal = getActiveSpecialOfferLabel(truck, schedule);
 
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${locName}, ${address}`)}`;
 

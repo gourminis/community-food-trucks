@@ -10,6 +10,7 @@ import { AddToCalendarButton } from '../calendar/AddToCalendarButton';
 import { RemindMeButton } from '../calendar/RemindMeButton';
 import { getTruckCoverImage, getTruckLogoImage } from '../../utils/defaultImages';
 import { formatTimeRange12h } from '../../utils/timeUtils';
+import { getActiveSpecialOfferLabel } from '../../utils/specialOfferUtils';
 
 interface LocationFoodTruckCardProps {
   location: Location;
@@ -108,14 +109,11 @@ export function LocationFoodTruckCard({
 
   // Live Promotion badge check from schedule, truck, or location sponsored perks
   const promotionDeal = useMemo(() => {
-    if (primarySchedule) {
-      if ((primarySchedule as any).promoDeal) return (primarySchedule as any).promoDeal;
-      if ((primarySchedule as any).specialOffer) return (primarySchedule as any).specialOffer;
-      if (primarySchedule.notes && primarySchedule.notes.toLowerCase().includes('off')) return primarySchedule.notes;
-    }
-    if (primaryTruck && primaryTruck.specialOffersEnabled !== false) {
-      if (primaryTruck.promotionalBadge) return primaryTruck.promotionalBadge;
-      if (primaryTruck.promoBannerText) return primaryTruck.promoBannerText;
+    const activeOffer = getActiveSpecialOfferLabel(primaryTruck, primarySchedule);
+    if (activeOffer) return activeOffer;
+
+    if (primarySchedule?.notes && primarySchedule.notes.toLowerCase().includes('off')) {
+      return primarySchedule.notes;
     }
 
     if (location.sponsoredPerks && location.sponsoredPerks.length > 0) {

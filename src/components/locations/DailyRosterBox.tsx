@@ -9,6 +9,7 @@ import { AddToCalendarButton } from '../calendar/AddToCalendarButton';
 import { RemindMeButton } from '../calendar/RemindMeButton';
 import { getTruckLogoImage } from '../../utils/defaultImages';
 import { formatTimeRange12h } from '../../utils/timeUtils';
+import { getActiveSpecialOfferLabel } from '../../utils/specialOfferUtils';
 
 export interface DailyRosterBoxProps {
   selectedDateStr: string;
@@ -157,7 +158,7 @@ export function DailyRosterBox({
               const cuisine = truck?.cuisine || 'Street Food';
               const logoImage = getTruckLogoImage(truck);
 
-              const promoBadge = (sched as any).promoDeal || (sched as any).specialOffer || truck?.promotionalBadge || truck?.promoBannerText;
+              const promoBadge = getActiveSpecialOfferLabel(truck, sched);
 
               const calendarEvent = {
                 title: `${truckName} at ${loc?.name || 'Bellevue Hub'}`,

@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { AddToCalendarButton, downloadLocationScheduleIcs } from '../calendar/AddToCalendarButton';
 import { ClaimListingModal } from '../common/ClaimListingModal';
 import { ExternalLink, Globe } from 'lucide-react';
+import { getActiveSpecialOfferLabel } from '../../utils/specialOfferUtils';
 
 interface LocationDetailsModalProps {
   location: Location | null;
@@ -322,7 +323,7 @@ export function LocationDetailsModal({
                     year: 'numeric'
                   });
 
-                  const promoBadge = (sched as any).promoDeal || (sched as any).specialOffer || truck?.promotionalBadge || truck?.promoBannerText;
+                  const promoBadge = getActiveSpecialOfferLabel(truck, sched);
 
                   const eventData = {
                     title: `${truck ? truck.name : 'Food Truck'} at ${location.name}`,

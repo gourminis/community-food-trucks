@@ -67,18 +67,9 @@ function getSocialRatings(truck: Truck) {
   const yelpRating = truck.yelpRating || Number((4.6 + (((seed + 3) % 4) * 0.1)).toFixed(1));
   const yelpReviews = truck.yelpReviewCount || (52 + ((seed * 3) % 95));
   
-  // Promotional message
-  const promoText = truck.promoBannerText || (
-    seed % 3 === 0 
-      ? '🔥 Daily Lunch Special: Combo + Drink' 
-      : seed % 3 === 1 
-      ? '🎉 Book Corporate Catering & Save 10%' 
-      : '⭐ Chef Highlight: Signature House Recipe'
-  );
-  
-  const promoBadge = truck.promotionalBadge || (
-    seed % 2 === 0 ? 'Special Offer' : 'Chef’s Pick'
-  );
+  // Promotional message — only reflect actual configured offers (never fabricate synthetic promos)
+  const promoText = (truck.promoBannerText || '').trim();
+  const promoBadge = (truck.promotionalBadge || '').trim() || 'Special Offer';
 
   return {
     googleRating,
@@ -266,9 +257,9 @@ export function PublicTruckCard({ truck, schedules = [], locations = {}, index =
           </div>
 
           {/* ========================================================= */}
-          {/* 2. SECONDARY PROMOTIONAL BANNER STRIP (SHOWN WHEN ENABLED) */}
+          {/* 2. SECONDARY PROMOTIONAL BANNER STRIP (SHOWN WHEN ENABLED & SET) */}
           {/* ========================================================= */}
-          {(localOffersEnabled || isEditingOffer) && (
+          {((localOffersEnabled && Boolean(displayPromoText.trim())) || isEditingOffer) && (
             <div className="relative overflow-hidden bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white px-4 py-2 text-xs shadow-inner">
               {/* Subtle Graphic Texture in Background */}
               <div className="absolute inset-0 opacity-15 overflow-hidden pointer-events-none">

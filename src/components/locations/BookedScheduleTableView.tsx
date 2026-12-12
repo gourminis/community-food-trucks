@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { AddToCalendarButton, downloadLocationScheduleIcs } from '../calendar/AddToCalendarButton';
 import { formatTime12h } from '../common/SleekDatePicker';
 import { getTruckLogoImage } from '../../utils/defaultImages';
+import { getActiveSpecialOfferLabel } from '../../utils/specialOfferUtils';
 
 interface BookedScheduleTableViewProps {
   schedules: Schedule[];
@@ -276,7 +277,7 @@ export function BookedScheduleTableView({
             });
 
             const isExpanded = expandedShiftId === sched.id;
-            const promoBadge = (sched as any).promoDeal || (sched as any).specialOffer || truck?.promotionalBadge || truck?.promoBannerText;
+            const promoBadge = getActiveSpecialOfferLabel(truck, sched);
 
             const calendarEvent = {
               title: `${truckName} at ${loc?.name || 'Food Truck Hub'}`,
