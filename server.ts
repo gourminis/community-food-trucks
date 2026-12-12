@@ -111,7 +111,7 @@ async function startServer() {
 
   app.use(
     express.json({
-      limit: '10mb',
+      limit: '20mb',
       verify: (req: any, _res, buf) => {
         req.rawBody = buf.toString('utf8');
       },
@@ -234,9 +234,12 @@ async function startServer() {
       const safeUrlText = escapeHtmlServer(String(targetUrl || '').slice(0, 500));
 
       const effectiveGw = await getEffectiveGatewayConfig();
-      const activeBrevoKey = effectiveGw.brevoApiKey || process.env.BREVO_API_KEY || '';
-      const senderName = effectiveGw.fromName || 'Community Food Trucks · QR Studio';
-      const senderEmail = effectiveGw.fromEmail || 'catering@communityfoodtrucks.com';
+      if (!effectiveGw.emailProvider || effectiveGw.emailProvider === 'SIMULATION') {
+        return res.status(400).json({
+          error: 'No active email provider configured. Configure Brevo, Resend, or Custom SMTP in Admin Email Settings.'
+        });
+      }
+
       const subjectText = `${String(truckName || 'Food Truck').replace(/[\r\n]/g, '').slice(0, 120)} - Printable Signage & QR Code`;
       const htmlBody = `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
@@ -249,92 +252,38 @@ async function startServer() {
             </div>
           `;
 
-      if (activeBrevoKey && activeBrevoKey.length > 8) {
-        const brevoPayload: any = {
-          sender: { name: senderName, email: senderEmail },
-          to: [{ email: recipientEmail.trim() }],
-          subject: subjectText,
-          htmlContent: htmlBody
-        };
-
-        if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-          const base64Data = dataUrl.split(',')[1];
-          if (base64Data) {
-            brevoPayload.attachment = [
-              {
-                name: `${String(truckName || 'signage').toLowerCase().replace(/[^a-z0-9]/g, '_')}_signage.png`,
-                content: base64Data
-              }
-            ];
-          }
-        }
-
-        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-          method: 'POST',
-          headers: {
-            accept: 'application/json',
-            'content-type': 'application/json',
-            'api-key': activeBrevoKey
-          },
-          body: JSON.stringify(brevoPayload)
-        });
-        const brevoData = await brevoRes.json().catch(() => ({}));
-        if (brevoRes.ok) {
-          return res.json({
-            success: true,
-            provider: 'BREVO',
-            message: `Signage sent to ${recipientEmail.trim()} via Brevo!`
+      const attachments: Array<{ filename: string; contentBase64: string; contentType?: string }> = [];
+      if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+        const base64Data = dataUrl.split(',')[1];
+        if (base64Data) {
+          attachments.push({
+            filename: `${String(truckName || 'signage').toLowerCase().replace(/[^a-z0-9]/g, '_')}_signage.png`,
+            contentBase64: base64Data,
+            contentType: 'image/png'
           });
         }
+      }
+
+      const result = await dispatchEmail(
+        effectiveGw,
+        recipientEmail.trim(),
+        subjectText,
+        htmlBody,
+        `${truckName || 'Food Truck'} Printable Signage: ${title || ''} (${targetUrl || ''})`,
+        attachments
+      );
+
+      if (!result.success) {
         return res.status(500).json({
-          error: 'Brevo dispatch failed',
-          details: brevoData.message || brevoData.code || 'Check Brevo API key and sender settings.'
+          error: result.error || 'Failed to dispatch signage email.',
+          details: result.guidance || result.error
         });
       }
 
-      const smtpHost = effectiveGw.smtpHost || process.env.SMTP_HOST;
-      const smtpUser = effectiveGw.smtpUser || process.env.SMTP_USER;
-      const smtpPass = effectiveGw.smtpPass || process.env.SMTP_PASS;
-      const smtpPort = Number(effectiveGw.smtpPort || process.env.SMTP_PORT || 587);
-      const smtpSecure =
-        effectiveGw.smtpSecure !== undefined
-          ? Boolean(effectiveGw.smtpSecure)
-          : process.env.SMTP_SECURE === 'true' || smtpPort === 465;
-
-      if (smtpHost && smtpUser && smtpPass) {
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: smtpPort,
-          secure: smtpSecure,
-          auth: { user: smtpUser, pass: smtpPass }
-        });
-
-        const mailOptions: any = {
-          from: `"${senderName}" <${senderEmail}>`,
-          to: recipientEmail.trim(),
-          subject: subjectText,
-          html: htmlBody
-        };
-
-        if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-          const base64Data = dataUrl.split(',')[1];
-          if (base64Data) {
-            mailOptions.attachments = [
-              {
-                filename: `${String(truckName || 'signage').toLowerCase().replace(/[^a-z0-9]/g, '_')}_signage.png`,
-                content: base64Data,
-                encoding: 'base64'
-              }
-            ];
-          }
-        }
-
-        await transporter.sendMail(mailOptions);
-        return res.json({ success: true, message: `Signage sent to ${recipientEmail.trim()}!` });
-      }
-
-      return res.status(400).json({
-        error: 'No active email provider configured. Configure Brevo or SMTP in Admin Email Settings.'
+      return res.json({
+        success: true,
+        provider: result.provider,
+        message: `Signage sent to ${recipientEmail.trim()} via ${result.provider}!`
       });
     } catch (err: any) {
       console.error('Error dispatching signage email:', err);
@@ -972,11 +921,23 @@ async function startServer() {
         return res.status(400).json({ error: 'Valid recipient email address is required' });
       }
 
-      // 1. Resolve Brevo API Key & Gateway Settings securely from env vars / runtime config (only Super Admin may test an inline override key)
-      const effectiveGw = await getEffectiveGatewayConfig();
-      let activeBrevoKey = (user.isSuperAdmin && reqBrevoKey ? reqBrevoKey : '') || effectiveGw.brevoApiKey || process.env.BREVO_API_KEY || '';
-      let senderName = (user.isSuperAdmin ? reqFromName : '') || runtimeLabelEmailTemplate.fromName || effectiveGw.fromName || 'Gourminis Kitchen Label Studio';
-      let senderEmail = (user.isSuperAdmin ? reqFromEmail : '') || runtimeLabelEmailTemplate.fromEmail || effectiveGw.fromEmail || 'catering@communityfoodtrucks.com';
+      // 1. Resolve Gateway Settings (supports Custom SMTP, Resend, Brevo REST API, and Brevo SMTP Relay)
+      const effectiveGw = await getEffectiveGatewayConfig(
+        user.isSuperAdmin && reqBrevoKey
+          ? { brevoApiKey: reqBrevoKey, emailProvider: 'BREVO', fromName: reqFromName, fromEmail: reqFromEmail }
+          : undefined
+      );
+      if (!effectiveGw.emailProvider || effectiveGw.emailProvider === 'SIMULATION') {
+        return res.status(400).json({
+          error: 'No active email provider configured. Configure Brevo, Resend, or Custom SMTP in Admin Email Settings.'
+        });
+      }
+
+      const gwForDispatch = {
+        ...effectiveGw,
+        fromName: (user.isSuperAdmin ? reqFromName : '') || runtimeLabelEmailTemplate.fromName || effectiveGw.fromName || 'Gourminis Kitchen Label Studio',
+        fromEmail: (user.isSuperAdmin ? reqFromEmail : '') || runtimeLabelEmailTemplate.fromEmail || effectiveGw.fromEmail || 'gourminis@gmail.com'
+      };
       let activeSubjectTemplate = customSubject || runtimeLabelEmailTemplate.subjectTemplate || '{{truckName}} - Printable Label Sheet: {{labelName}}';
       let activeHtmlTemplate = customHtml || runtimeLabelEmailTemplate.htmlBodyTemplate || '';
 
@@ -1031,163 +992,62 @@ async function startServer() {
 
       const safeFilename = safeLabelNameDisplay.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
-      // 2. DISPATCH OPTION A: BREVO TRANSACTIONAL API (REST v3)
-      if (activeBrevoKey) {
-        const cleanBase64 = pdfBase64 && pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64;
-        
-        const attachments: any[] = [];
-        if (cleanBase64) {
-          attachments.push({
-            name: `${safeFilename}_avery_${sheetType || '5160'}.pdf`,
-            content: cleanBase64
-          });
-        } else if (dataUrl && dataUrl.startsWith('data:image/')) {
-          attachments.push({
-            name: `${safeFilename}_label.png`,
-            content: dataUrl.split(',')[1]
-          });
-        }
-
-        const brevoPayload = {
-          sender: { name: senderName, email: senderEmail },
-          to: [{ email: recipientEmail }],
-          subject: renderedSubject,
-          htmlContent: renderedHtml,
-          attachment: attachments.length > 0 ? attachments : undefined
-        };
-
-        const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-          method: 'POST',
-          headers: {
-            'accept': 'application/json',
-            'content-type': 'application/json',
-            'api-key': activeBrevoKey
-          },
-          body: JSON.stringify(brevoPayload)
+      // 2. DISPATCH VIA UNIFIED PLATFORM EMAIL GATEWAY (Custom SMTP / Resend / Brevo REST or SMTP Relay)
+      const cleanBase64 = pdfBase64 && pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64;
+      const attachments: Array<{ filename: string; contentBase64: string; contentType?: string }> = [];
+      if (cleanBase64) {
+        attachments.push({
+          filename: `${safeFilename}_avery_${sheetType || '5160'}.pdf`,
+          contentBase64: cleanBase64,
+          contentType: 'application/pdf'
         });
-
-        const brevoData = await brevoRes.json().catch(() => ({}));
-
-        if (brevoRes.ok) {
-          // Log to email_notifications in Firestore
-          if (firestoreDb) {
-            try {
-              await addDoc(collection(firestoreDb, 'email_notifications'), {
-                recipientEmail,
-                subject: renderedSubject,
-                truckName: safeTruckName,
-                labelName: safeLabelNameDisplay,
-                sheetType: sheetType || '5160',
-                providerUsed: 'BREVO',
-                messageId: brevoData.messageId || 'brevo_ok',
-                status: 'sent',
-                createdAt: new Date().toISOString()
-              });
-            } catch (e) {
-              console.warn('[LabelsSendEmail] Firestore logging warning:', e);
-            }
-          }
-
-          return res.json({
-            success: true,
-            provider: 'BREVO',
-            messageId: brevoData.messageId,
-            message: `Label PDF successfully dispatched to ${recipientEmail} via Brevo transactional API!`
-          });
-        } else {
-          console.warn('[LabelsSendEmail] Brevo API returned error:', brevoData);
-          // Return error with details if Brevo fails
-          return res.status(500).json({
-            error: 'Brevo dispatch failed',
-            details: brevoData.message || brevoData.code || 'Check Brevo API key and sender permissions.'
-          });
-        }
-      }
-
-      // 3. DISPATCH OPTION B: CUSTOM SMTP (from Gateway Settings OR env vars)
-      const smtpHost = effectiveGw.smtpHost || process.env.SMTP_HOST;
-      const smtpUser = effectiveGw.smtpUser || process.env.SMTP_USER;
-      const smtpPass = effectiveGw.smtpPass || process.env.SMTP_PASS;
-      const smtpPort = Number(effectiveGw.smtpPort || process.env.SMTP_PORT || 587);
-      const smtpSecure =
-        effectiveGw.smtpSecure !== undefined
-          ? Boolean(effectiveGw.smtpSecure)
-          : process.env.SMTP_SECURE === 'true' || smtpPort === 465;
-
-      if (smtpHost && smtpUser && smtpPass) {
-        const transporter = nodemailer.createTransport({
-          host: smtpHost,
-          port: smtpPort,
-          secure: smtpSecure,
-          auth: { user: smtpUser, pass: smtpPass }
-        });
-
-        const smtpFromEmail = effectiveGw.fromEmail || smtpUser || senderEmail;
-        const mailOptions: any = {
-          from: `"${senderName}" <${smtpFromEmail}>`,
-          to: recipientEmail,
-          subject: renderedSubject,
-          html: renderedHtml
-        };
-
-        if (pdfBase64) {
-          const cleanBase64 = pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64;
-          mailOptions.attachments = [
-            {
-              filename: `${safeFilename}_${sheetType || 'avery_5160'}.pdf`,
-              content: cleanBase64,
-              encoding: 'base64',
-              contentType: 'application/pdf'
-            }
-          ];
-        }
-
-        await transporter.sendMail(mailOptions);
-        return res.json({
-          success: true,
-          provider: 'SMTP',
-          message: `Label PDF emailed successfully to ${recipientEmail} via SMTP (${smtpHost})!`
+      } else if (dataUrl && dataUrl.startsWith('data:image/')) {
+        attachments.push({
+          filename: `${safeFilename}_label.png`,
+          contentBase64: dataUrl.split(',')[1],
+          contentType: 'image/png'
         });
       }
 
-      // 4. DISPATCH OPTION C: RESEND API FALLBACK
-      const resendKey = effectiveGw.resendApiKey || process.env.RESEND_API_KEY || '';
-      if (resendKey) {
-        const cleanBase64 = pdfBase64 && pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64;
-        const resendRes = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            from: `${senderName} <${effectiveGw.fromEmail || senderEmail}>`,
-            to: [recipientEmail],
-            subject: renderedSubject,
-            html: renderedHtml,
-            attachments: cleanBase64
-              ? [{ filename: `${safeFilename}_${sheetType || 'avery_5160'}.pdf`, content: cleanBase64 }]
-              : undefined
-          })
-        });
-        const resendData = await resendRes.json().catch(() => ({}));
-        if (resendRes.ok) {
-          return res.json({
-            success: true,
-            provider: 'RESEND',
-            messageId: resendData.id,
-            message: `Label PDF emailed successfully to ${recipientEmail} via Resend!`
-          });
-        }
+      const result = await dispatchEmail(
+        gwForDispatch,
+        recipientEmail.trim(),
+        renderedSubject,
+        renderedHtml,
+        `${safeTruckName} - Printable Label Sheet: ${safeLabelNameDisplay}`,
+        attachments
+      );
+
+      if (!result.success) {
         return res.status(500).json({
-          error: 'Resend dispatch failed',
-          details: resendData.message || 'Check Resend API key and verified sender domain.'
+          error: result.error || 'Failed to dispatch label sheet email.',
+          details: result.guidance || result.error
         });
       }
 
-      return res.status(400).json({
-        error: 'No active email provider configured',
-        details: 'Configure Brevo, Custom SMTP, or Resend in Admin → Email & SMS Gateway.'
+      if (firestoreDb) {
+        try {
+          await addDoc(collection(firestoreDb, 'email_notifications'), {
+            recipientEmail: recipientEmail.trim(),
+            subject: renderedSubject,
+            truckName: safeTruckName,
+            labelName: safeLabelNameDisplay,
+            sheetType: sheetType || '5160',
+            providerUsed: result.provider,
+            messageId: result.messageId || 'dispatch',
+            status: 'sent',
+            createdAt: new Date().toISOString()
+          });
+        } catch (e) {
+          console.warn('[LabelsSendEmail] Firestore logging warning:', e);
+        }
+      }
+
+      return res.json({
+        success: true,
+        provider: result.provider,
+        messageId: result.messageId,
+        message: `Label PDF successfully dispatched to ${recipientEmail.trim()} via ${result.provider}!`
       });
     } catch (err: any) {
       console.error('Error dispatching label email:', err);
@@ -4096,7 +3956,8 @@ async function startServer() {
     to: string,
     subject: string,
     html: string,
-    text?: string
+    text?: string,
+    attachments?: Array<{ filename: string; contentBase64: string; contentType?: string }>
   ): Promise<any> {
     const startedAt = Date.now();
     const provider = config?.emailProvider || 'SIMULATION';
@@ -4142,7 +4003,17 @@ async function startServer() {
           replyTo: replyTo || undefined,
           subject,
           html,
-          text: text || subject
+          text: text || subject,
+          ...(attachments && attachments.length > 0
+            ? {
+                attachments: attachments.map((a) => ({
+                  filename: a.filename,
+                  content: a.contentBase64,
+                  encoding: 'base64',
+                  ...(a.contentType ? { contentType: a.contentType } : {})
+                }))
+              }
+            : {})
         });
 
         const accepted = Array.isArray(info.accepted) ? info.accepted.map(String) : [];
@@ -4241,7 +4112,15 @@ async function startServer() {
           reply_to: replyTo || undefined,
           subject,
           html,
-          text: text || subject
+          text: text || subject,
+          ...(attachments && attachments.length > 0
+            ? {
+                attachments: attachments.map((a) => ({
+                  filename: a.filename,
+                  content: a.contentBase64
+                }))
+              }
+            : {})
         })
       });
       const resData: any = await response.json().catch(() => ({}));
@@ -4287,7 +4166,17 @@ async function startServer() {
             replyTo: replyTo || undefined,
             subject,
             html,
-            text: text || subject
+            text: text || subject,
+            ...(attachments && attachments.length > 0
+              ? {
+                  attachments: attachments.map((a) => ({
+                    filename: a.filename,
+                    content: a.contentBase64,
+                    encoding: 'base64',
+                    ...(a.contentType ? { contentType: a.contentType } : {})
+                  }))
+                }
+              : {})
           });
         } catch (err: any) {
           lastError = err;
@@ -4313,7 +4202,17 @@ async function startServer() {
                 replyTo: replyTo || undefined,
                 subject,
                 html,
-                text: text || subject
+                text: text || subject,
+                ...(attachments && attachments.length > 0
+                  ? {
+                      attachments: attachments.map((a) => ({
+                        filename: a.filename,
+                        content: a.contentBase64,
+                        encoding: 'base64',
+                        ...(a.contentType ? { contentType: a.contentType } : {})
+                      }))
+                    }
+                  : {})
               });
               lastError = null;
             } catch (err465: any) {
@@ -4361,7 +4260,15 @@ async function startServer() {
           subject,
           htmlContent: html,
           textContent: text || subject,
-          ...(replyTo ? { replyTo: { email: replyTo } } : {})
+          ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+          ...(attachments && attachments.length > 0
+            ? {
+                attachment: attachments.map((a) => ({
+                  name: a.filename,
+                  content: a.contentBase64
+                }))
+              }
+            : {})
         })
       });
 
