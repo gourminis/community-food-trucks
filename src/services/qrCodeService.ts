@@ -1,7 +1,12 @@
 import QRCode from 'qrcode';
 import { doc, getDoc, setDoc, getDocs, collection, deleteDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { getProtectedQrUrlError, sanitizePublicQrUrl } from '../utils/qrUrlGuard';
+import {
+  getProtectedQrUrlError,
+  sanitizePublicQrUrl,
+  getPublicQrOrigin,
+  rewriteEphemeralQrUrl
+} from '../utils/qrUrlGuard';
 
 export type SignageTemplateFormat = 'window_decal' | 'table_tent' | 'flyer_poster' | 'mini_card';
 export type QrGeoAttributionMode = 'auto_all' | 'active_shift' | 'assigned_location' | 'device_gps' | 'saved_foodie_gps';
@@ -209,7 +214,7 @@ export const qrCodeService = {
     longitude?: number;
     isTrackingAsset: boolean;
   }): { destinationUrl: string; scanUrl: string } {
-    const base = params.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+    const base = getPublicQrOrigin(params.baseUrl);
     let destinationUrl = `${base}/trucks/${params.truckId}?qr_action=menu#menu`;
 
     const posterQuerySuffix = [
@@ -235,7 +240,11 @@ export const qrCodeService = {
     }
 
     // Final defense-in-depth guarantee that no generated QR ever targets a protected route
-    destinationUrl = sanitizePublicQrUrl(destinationUrl, `${base}/trucks/${params.truckId}`).url;
+    // or bakes an expiring preview/localhost domain into printed signage.
+    destinationUrl = rewriteEphemeralQrUrl(
+      sanitizePublicQrUrl(destinationUrl, `${base}/trucks/${params.truckId}`).url,
+      base
+    );
 
     if (!params.isTrackingAsset) {
       return { destinationUrl, scanUrl: destinationUrl };
@@ -590,7 +599,14 @@ export const qrCodeService = {
   async getPostersByTruck(truckId: string): Promise<SavedQrPoster[]> {
     try {
       const snap = await getDocs(collection(db, POSTERS_COLLECTION_NAME));
-      const all = snap.docs.map((d) => ({ id: d.id, ...d.data() } as SavedQrPoster));
+      const all = snap.docs.map((d) => {
+        const raw = { id: d.id, ...d.data() } as SavedQrPoster;
+        return {
+          ...raw,
+          destinationUrl: raw.destinationUrl ? rewriteEphemeralQrUrl(raw.destinationUrl) : raw.destinationUrl,
+          scanUrl: raw.scanUrl ? rewriteEphemeralQrUrl(raw.scanUrl) : raw.scanUrl
+        };
+      });
       return all
         .filter((p) => p.truckId === truckId)
         .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
@@ -612,7 +628,14 @@ export const qrCodeService = {
       return onSnapshot(
         collection(db, POSTERS_COLLECTION_NAME),
         (snap) => {
-          let posters = snap.docs.map((d) => ({ id: d.id, ...d.data() } as SavedQrPoster));
+          let posters = snap.docs.map((d) => {
+            const raw = { id: d.id, ...d.data() } as SavedQrPoster;
+            return {
+              ...raw,
+              destinationUrl: raw.destinationUrl ? rewriteEphemeralQrUrl(raw.destinationUrl) : raw.destinationUrl,
+              scanUrl: raw.scanUrl ? rewriteEphemeralQrUrl(raw.scanUrl) : raw.scanUrl
+            };
+          });
           if (allowedSet) {
             posters = posters.filter((p) => allowedSet.has(p.truckId));
           }

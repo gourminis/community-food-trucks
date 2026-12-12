@@ -15,7 +15,7 @@ import {
   DEFAULT_KITCHEN_PREP_PRESETS
 } from '../../services/kitchenLabelService';
 import { qrCodeService, SavedQrPoster } from '../../services/qrCodeService';
-import { getProtectedQrUrlError } from '../../utils/qrUrlGuard';
+import { getProtectedQrUrlError, getPublicQrOrigin } from '../../utils/qrUrlGuard';
 import {
   LABEL_FORMAT_SPECS,
   LabelFormatId,
@@ -65,7 +65,7 @@ function addDaysIso(baseDateIso: string, days: number): string {
 
 function makeDefaultLabel(truck: Truck): SmartLabelConfig {
   const today = new Date().toISOString().slice(0, 10);
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://communityfoodtrucks.com';
+  const origin = getPublicQrOrigin();
   const menuUrl = `${origin}/trucks/${truck.id}?qr_action=menu#menu`;
   return {
     truckId: truck.id,
@@ -397,7 +397,7 @@ export const KitchenLabelStudio: React.FC<KitchenLabelStudioProps> = ({
   const handleApplyStarter = (starterId: string) => {
     const found = starterTemplates.find((s) => s.id === starterId);
     if (!found) return;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://communityfoodtrucks.com';
+    const origin = getPublicQrOrigin();
     const preset = found.defaults.qrPresetType || 'menu';
     const urls = qrCodeService.buildPosterUrls({
       baseUrl: origin,
@@ -478,7 +478,7 @@ export const KitchenLabelStudio: React.FC<KitchenLabelStudioProps> = ({
   };
 
   const handleQrPresetChange = (preset: 'menu' | 'review' | 'catering' | 'custom', customUrlOverride?: string) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://communityfoodtrucks.com';
+    const origin = getPublicQrOrigin();
     setQrUrlError(null);
 
     if (preset === 'custom') {

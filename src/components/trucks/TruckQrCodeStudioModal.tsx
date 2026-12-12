@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { Truck } from '../../types';
 import { qrCodeService, TruckQrConfig } from '../../services/qrCodeService';
-import { sanitizePublicQrUrl } from '../../utils/qrUrlGuard';
+import { sanitizePublicQrUrl, getPublicQrOrigin } from '../../utils/qrUrlGuard';
 import { qrExportService } from '../../services/qrExportService';
 
 export interface TruckQrCodeStudioModalProps {
@@ -68,7 +68,7 @@ export const TruckQrCodeStudioModal: React.FC<TruckQrCodeStudioModalProps> = ({
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Derive target URL formatted through /qr/scan for live physical scan tracking
-  const baseUrl = window.location.origin;
+  const baseUrl = getPublicQrOrigin();
   const targetUrl = React.useMemo(() => {
     const scanTrackingPrefix = `${baseUrl}/qr/scan?truckId=${truck.id}&preset=${presetType}`;
     switch (presetType) {

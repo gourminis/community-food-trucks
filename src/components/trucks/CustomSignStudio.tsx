@@ -35,6 +35,7 @@ import { Truck, MenuItem } from '../../types';
 import { useAuth } from '../../firebase';
 import { menuItemService } from '../../services/menuItemService';
 import { qrCodeService, SavedQrPoster } from '../../services/qrCodeService';
+import { getPublicQrOrigin } from '../../utils/qrUrlGuard';
 import { deliveryService } from '../../services/deliveryService';
 import { kitchenLabelService } from '../../services/kitchenLabelService';
 import {
@@ -945,7 +946,7 @@ export const CustomSignStudio: React.FC<CustomSignStudioProps> = ({
   };
 
   const applyQrPresetDestination = (preset: 'menu' | 'review' | 'catering' | 'custom') => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin = getPublicQrOrigin();
     let dest = config.qrDestinationUrl || config.qrUrl || `${origin}/truck/${activeTruck.id}`;
     let caption = config.qrCaption || 'Scan for Live Menu';
 
@@ -1056,7 +1057,7 @@ export const CustomSignStudio: React.FC<CustomSignStudioProps> = ({
       );
       const targetUrl =
         config.qrUrl?.trim() ||
-        (typeof window !== 'undefined' ? `${window.location.origin}/truck/${activeTruck.id}` : '');
+        `${getPublicQrOrigin()}/truck/${activeTruck.id}`;
       const res = await deliveryService.sendEmail({
         recipientEmail: to,
         truckName: activeTruck.name,

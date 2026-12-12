@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Truck } from '../../types';
 import { qrCodeService, TruckQrConfig } from '../../services/qrCodeService';
+import { getPublicQrOrigin, rewriteEphemeralQrUrl } from '../../utils/qrUrlGuard';
 import { QrAnalyticsDashboard } from './QrAnalyticsDashboard';
 import { BulkQrGeneratorModal } from './BulkQrGeneratorModal';
 import { QrPosterGalleryView } from '../trucks/QrPosterGalleryView';
@@ -113,7 +114,7 @@ export const QrCodeManagementConsole: React.FC<QrCodeManagementConsoleProps> = (
           truckId: truck.id,
           truckName: truck.name,
           presetType: 'menu',
-          targetUrl: `${window.location.origin}/qr/scan?truckId=${truck.id}&preset=menu`,
+          targetUrl: `${getPublicQrOrigin()}/qr/scan?truckId=${truck.id}&preset=menu`,
           customTitle: 'SCAN FOR LIVE MENU & DEALS!',
           customSubtitle: `Scan with your phone camera to order or review ${truck.name}`,
           fgColor: '#0f172a',
@@ -131,7 +132,9 @@ export const QrCodeManagementConsole: React.FC<QrCodeManagementConsoleProps> = (
           const truck = truckMap.get(config.truckId);
           try {
             const qrDataUrl = await qrCodeService.generateDataUrl(
-              config.targetUrl || `${window.location.origin}/qr/scan?truckId=${config.truckId}`,
+              rewriteEphemeralQrUrl(
+                config.targetUrl || `${getPublicQrOrigin()}/qr/scan?truckId=${config.truckId}`
+              ),
               {
                 fgColor: config.fgColor || '#0f172a',
                 bgColor: config.bgColor || '#ffffff',

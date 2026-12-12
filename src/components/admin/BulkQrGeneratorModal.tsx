@@ -7,7 +7,7 @@ import {
 import JSZip from 'jszip';
 import { Truck } from '../../types';
 import { qrCodeService, TruckQrConfig } from '../../services/qrCodeService';
-import { sanitizePublicQrUrl } from '../../utils/qrUrlGuard';
+import { sanitizePublicQrUrl, getPublicQrOrigin } from '../../utils/qrUrlGuard';
 
 export interface BulkQrGeneratorModalProps {
   trucks: Truck[];
@@ -89,7 +89,7 @@ Pacific Poke, https://ais-dev-kjd6e7fgaxoqyfyuvvprml-142261416250.us-east1.run.a
 
   // Build target item list based on active mode
   const buildTargetItems = (): BulkQrItem[] => {
-    const baseUrl = window.location.origin;
+    const baseUrl = getPublicQrOrigin();
 
     if (inputMode === 'trucks') {
       const selectedTrucks = trucks.filter(t => selectedTruckIds.includes(t.id));
