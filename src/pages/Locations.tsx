@@ -159,6 +159,7 @@ export function Locations() {
 
   // Map Selection & Panning
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
+  const [mapFocusNonce, setMapFocusNonce] = useState<number>(0);
   const [mapTargetCenter, setMapTargetCenter] = useState<{ lat: number; lng: number; label?: string; showPin?: boolean } | null>(null);
 
   // Modals
@@ -441,6 +442,7 @@ export function Locations() {
 
   const handleFocusShiftOnMap = (sched: Schedule, loc?: Location | null) => {
     setSelectedScheduleId(sched.id);
+    setMapFocusNonce((n) => n + 1);
     if (loc?.latitude && loc?.longitude) {
       setMapTargetCenter({ lat: loc.latitude, lng: loc.longitude, label: loc.name, showPin: false });
     }
@@ -1200,6 +1202,7 @@ export function Locations() {
                     locations={mapLocationsDict}
                     trucks={trucksMap}
                     selectedScheduleId={selectedScheduleId}
+                    selectionNonce={mapFocusNonce}
                     onSelectSchedule={(id) => setSelectedScheduleId(id)}
                     onSelectShift={(schedule, truck, location) =>
                       setSelectedShiftForModal({ schedule, truck, location })

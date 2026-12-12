@@ -40,6 +40,7 @@ export interface FoodTruckMapProps {
   height?: string;
   targetCenter?: { lat: number; lng: number; label?: string; showPin?: boolean } | null;
   selectedCity?: string | null;
+  selectionNonce?: number;
 }
 
 // Known geographic perimeter polygon definitions for city boundary outlines
@@ -448,6 +449,7 @@ export function FoodTruckMap({
   height = '480px',
   targetCenter,
   selectedCity,
+  selectionNonce = 0,
 }: FoodTruckMapProps) {
   // =========================================================================
   // 1. TOP-LEVEL HOOK LAWS: ALL REACT HOOKS AT ABSOLUTE TOP OF COMPONENT
@@ -456,6 +458,8 @@ export function FoodTruckMap({
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
+  const leafletMarkersRef = useRef<Record<string, L.Marker>>({});
+  const googleHighlightMarkerRef = useRef<any>(null);
   const searchMarkerRef = useRef<any>(null);
   const googleCityPolygonRef = useRef<any>(null);
   const clustererRef = useRef<MarkerClusterer | null>(null);
@@ -766,6 +770,7 @@ export function FoodTruckMap({
       infoWindowRef.current = null;
       searchMarkerRef.current = null;
       googleCityPolygonRef.current = null;
+      googleHighlightMarkerRef.current = null;
       setMapLoaded(true);
       return;
     }
@@ -1012,6 +1017,7 @@ export function FoodTruckMap({
       });
 
       (marker as any).__scheduleIds = locScheds.map(s => s.id);
+      (marker as any).__locationId = location.id;
 
       marker.addListener('click', () => {
         if (onSelectScheduleRef.current && locScheds[0]) {
@@ -1088,14 +1094,92 @@ export function FoodTruckMap({
     fitMarkersCleanly(positions);
   }, [useGoogleMaps, googleMapVersion, activeLocationsList, fallbackLocationsList, unscheduledLocationsList, trucks, legendFilter, todayStr]);
 
-  // Lightweight effect to elevate selected marker zIndex without bouncing/blinking or destroying InfoWindow
+  // Highlight selected pin & auto-open its popup/InfoWindow on BOTH OpenStreetMap and Google Maps
   useEffect(() => {
-    if (!useGoogleMaps || googleMapVersion === 0 || markersRef.current.length === 0 || !(window as any).google?.maps) return;
-    markersRef.current.forEach(m => {
+    if (!useGoogleMaps) {
+      // OpenStreetMap (Leaflet): toggle glowing highlight ring directly on DOM without tearing down marker icon
+      const selectedLocEntry = selectedScheduleId
+        ? activeLocationsList.find((entry) => entry.schedules.some((s) => s.id === selectedScheduleId))
+        : null;
+      const selectedLocId = selectedLocEntry?.location.id || null;
+
+      Object.entries(leafletMarkersRef.current).forEach(([locId, marker]) => {
+        const el = marker?.getElement?.();
+        if (el) {
+          el.classList.toggle('cft-selected-map-pin', locId === selectedLocId);
+        }
+      });
+
+      if (selectedLocId && leafletMarkersRef.current[selectedLocId]) {
+        const targetMarker = leafletMarkersRef.current[selectedLocId];
+        setExpandedScheduleId(null);
+        // Short tick ensures map pan settles cleanly before opening popup
+        const timer = setTimeout(() => {
+          try {
+            targetMarker.openPopup();
+          } catch {
+            // ignore if marker unmounted
+          }
+        }, 60);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
+
+    // Google Maps: elevate zIndex, draw non-blinking glowing halo ring behind pin, pan & open InfoWindow
+    if (googleMapVersion === 0 || !mapInstanceRef.current || !(window as any).google?.maps) return;
+    const map = mapInstanceRef.current;
+
+    if (googleHighlightMarkerRef.current) {
+      try {
+        googleHighlightMarkerRef.current.setMap(null);
+      } catch {
+        // ignore
+      }
+      googleHighlightMarkerRef.current = null;
+    }
+
+    let matchedMarker: any = null;
+    markersRef.current.forEach((m) => {
       const isSelected = Boolean(selectedScheduleId && (m as any).__scheduleIds?.includes(selectedScheduleId));
       m.setZIndex(isSelected ? 1000 : ((m as any).__scheduleIds ? 200 : 50));
+      if (isSelected) matchedMarker = m;
     });
-  }, [selectedScheduleId, useGoogleMaps, googleMapVersion]);
+
+    if (matchedMarker) {
+      const pos = matchedMarker.getPosition?.();
+      const locId = (matchedMarker as any).__locationId as string | undefined;
+      const locData = locId ? locationSchedulesRef.current[locId] : undefined;
+
+      if (pos) {
+        googleHighlightMarkerRef.current = new google.maps.Marker({
+          position: pos,
+          map,
+          clickable: false,
+          optimized: false,
+          zIndex: 900,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 28,
+            fillColor: '#4f46e5',
+            fillOpacity: 0.22,
+            strokeColor: '#4f46e5',
+            strokeOpacity: 0.95,
+            strokeWeight: 3
+          }
+        });
+        map.panTo(pos);
+      }
+
+      if (locData) {
+        if (!infoWindowRef.current) {
+          infoWindowRef.current = new google.maps.InfoWindow();
+        }
+        infoWindowRef.current.setContent(buildGoogleMapsRosterHtml(locData.schedules, locData.location));
+        infoWindowRef.current.open({ anchor: matchedMarker, map });
+      }
+    }
+  }, [selectedScheduleId, selectionNonce, useGoogleMaps, googleMapVersion, activeLocationsList]);
 
   // Google Maps target center geocoding pan
   useEffect(() => {
@@ -1180,6 +1264,13 @@ export function FoodTruckMap({
   // =========================================================================
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col w-full h-full flex-1 relative z-0 isolate">
+      <style>{`
+        .cft-selected-map-pin > div {
+          box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.35), 0 0 0 2px #4f46e5, 0 8px 18px rgba(15, 23, 42, 0.35) !important;
+          transform: scale(1.16);
+          transition: transform 180ms ease, box-shadow 180ms ease;
+        }
+      `}</style>
       {/* Map Header Bar with Quick Legend Filters & Engine Selector */}
       <div className="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -1330,6 +1421,15 @@ export function FoodTruckMap({
                 return (
                   <Marker
                     key={`osm-loc-${location.id}`}
+                    ref={(markerInstance) => {
+                      if (markerInstance) {
+                        leafletMarkersRef.current[location.id] = markerInstance;
+                        const el = markerInstance.getElement?.();
+                        if (el) el.classList.toggle('cft-selected-map-pin', isSelected);
+                      } else {
+                        delete leafletMarkersRef.current[location.id];
+                      }
+                    }}
                     position={position}
                     icon={icon}
                     zIndexOffset={isSelected ? 500 : 200}
