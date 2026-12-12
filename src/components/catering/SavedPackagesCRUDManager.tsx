@@ -759,55 +759,72 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
   const isFormOpen = isCreatingNew || editingPackageId !== null;
 
   const contentLayout = (
-    <div className={`bg-white w-full ${isStandalonePage ? 'rounded-3xl border border-neutral-200 shadow-sm' : 'max-w-5xl rounded-3xl border border-neutral-200 overflow-hidden shadow-2xl my-auto max-h-[92vh]'} flex flex-col`}>
+    <div className={`bg-white w-full overflow-hidden ${isStandalonePage ? 'rounded-2xl sm:rounded-3xl border border-neutral-200 shadow-sm' : 'max-w-6xl rounded-2xl sm:rounded-3xl border border-neutral-200 shadow-2xl my-auto max-h-[92vh]'} flex flex-col`}>
       
       {/* Top Header Bar */}
-      <div className="bg-neutral-900 text-white p-5 sm:p-6 border-b border-neutral-800 flex flex-wrap items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-amber-400/20 text-amber-400 rounded-2xl border border-amber-400/30">
-            <Package className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-2xs font-extrabold tracking-wider uppercase px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 font-black">
-                {isStandalonePage ? 'Operations & Menu Engineering' : 'Menu Package Builder'}
-              </span>
-              <span className="text-xs text-neutral-400 hidden sm:inline">1-Click RFP Bid Templates & Quote Presets</span>
+      <div className="bg-neutral-900 text-white px-4 py-4 sm:px-6 sm:py-5 border-b border-neutral-800 space-y-3.5 shrink-0">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="p-2.5 sm:p-3 bg-amber-400/20 text-amber-400 rounded-xl sm:rounded-2xl border border-amber-400/30 shrink-0">
+              <Package className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div className="flex flex-wrap items-center gap-3 mt-1">
-              <h2 className="text-lg sm:text-xl font-black text-white">
-                Manage Catering Packages & Presets
-              </h2>
-              {availableTrucks.length > 1 ? (
-                <div className="inline-flex items-center gap-2 bg-neutral-800 border border-amber-400/40 rounded-xl px-3 py-1.5 shadow-inner">
-                  <TruckIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Truck:</span>
-                  <select
-                    value={activeTruckId}
-                    onChange={(e) => handleTruckSwitch(e.target.value)}
-                    aria-label="Select food truck to manage packages"
-                    className="bg-transparent text-amber-400 font-black text-xs focus:outline-none cursor-pointer pr-1"
-                  >
-                    {availableTrucks.map(t => (
-                      <option key={t.id} value={t.id} className="bg-neutral-900 text-white">
-                        {t.name} ({t.cuisine || 'Food Truck'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-400 bg-neutral-800/90 border border-neutral-700 px-3 py-1 rounded-xl">
-                  <TruckIcon className="w-3.5 h-3.5" />
-                  <span>{resolvedTruckName}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950">
+                  {isStandalonePage ? 'Operations & Menu Engineering' : 'Menu Package Builder'}
                 </span>
-              )}
+                <span className="text-xs text-neutral-400 hidden md:inline">1-Click RFP Bid Templates &amp; Quote Presets</span>
+              </div>
+              <h2 className="text-base sm:text-xl font-black text-white mt-1 leading-tight">
+                Manage Catering Packages &amp; Presets
+              </h2>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {!isStandalonePage && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close package manager"
+                className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-neutral-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Sub-tab Navigation */}
-          <div className="flex items-center p-1 bg-neutral-800/80 rounded-xl border border-neutral-700/60">
+        {/* Second Row: Truck Selector + Segmented Navigation Tabs */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-1 border-t border-neutral-800/80">
+          <div className="min-w-0">
+            {availableTrucks.length > 1 ? (
+              <div className="flex items-center gap-2 bg-neutral-800 border border-amber-400/40 rounded-xl px-3 py-1.5 shadow-inner w-full sm:w-auto max-w-full">
+                <TruckIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400 shrink-0">Truck:</span>
+                <select
+                  value={activeTruckId}
+                  onChange={(e) => handleTruckSwitch(e.target.value)}
+                  aria-label="Select food truck to manage packages"
+                  className="bg-transparent text-amber-400 font-black text-xs focus:outline-none cursor-pointer pr-1 min-w-0 flex-1 truncate"
+                >
+                  {availableTrucks.map(t => (
+                    <option key={t.id} value={t.id} className="bg-neutral-900 text-white">
+                      {t.name}{t.cuisine ? ` (${t.cuisine})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-400 bg-neutral-800/90 border border-neutral-700 px-3 py-1.5 rounded-xl max-w-full truncate">
+                <TruckIcon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{resolvedTruckName}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Sub-tab Navigation (3-col grid on mobile so nothing clips, inline-flex on desktop) */}
+          <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-neutral-800/90 rounded-xl border border-neutral-700/60 gap-1 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => {
@@ -815,13 +832,14 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'PACKAGES'
                   ? 'bg-amber-400 text-neutral-950 shadow-xs'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
-              Menu Packages ({packages.length})
+              <span className="sm:hidden">Packages ({packages.length})</span>
+              <span className="hidden sm:inline">Menu Packages ({packages.length})</span>
             </button>
             <button
               type="button"
@@ -830,13 +848,14 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'EXTRAS_PRESETS'
                   ? 'bg-amber-400 text-neutral-950 shadow-xs'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
-              Upgrade Extras ({extrasPresets.length})
+              <span className="sm:hidden">Extras ({extrasPresets.length})</span>
+              <span className="hidden sm:inline">Upgrade Extras ({extrasPresets.length})</span>
             </button>
             <button
               type="button"
@@ -845,58 +864,29 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'FEES_PRESETS'
                   ? 'bg-amber-400 text-neutral-950 shadow-xs'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
-              Fees & Discounts ({feePresets.length})
+              <span className="sm:hidden">Fees ({feePresets.length})</span>
+              <span className="hidden sm:inline">Fees &amp; Discounts ({feePresets.length})</span>
             </button>
           </div>
-
-          {activeTabMode === 'PACKAGES' && !isFormOpen && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => handleStartCreate('PRIVATE_CATERING')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Catering Package</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStartCreate('PUBLIC_EVENT')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Public Event Menu</span>
-              </button>
-            </div>
-          )}
-
-          {onClose && (
-            <button
-              onClick={onClose}
-              className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-neutral-800 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
         </div>
       </div>
 
       {/* Success Toast Banner */}
       {successToast && (
-        <div className="bg-emerald-500 text-white px-6 py-2.5 text-xs font-bold flex items-center gap-2 shrink-0 animate-in fade-in">
-          <Check className="w-4 h-4" />
+        <div className="bg-emerald-500 text-white px-4 sm:px-6 py-2.5 text-xs font-bold flex items-center gap-2 shrink-0 animate-in fade-in">
+          <Check className="w-4 h-4 shrink-0" />
           <span>{successToast}</span>
         </div>
       )}
 
       {/* Scrollable Content Body */}
-      <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
+      <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 min-w-0">
         
         {/* ========================================================================= */}
         {/* TAB 1: MENU PACKAGES                                                      */}
@@ -904,9 +894,9 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
         {activeTabMode === 'PACKAGES' && (
           <>
             {isFormOpen ? (
-              <form onSubmit={handleSavePackage} className="space-y-6 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between pb-4 border-b border-neutral-100 flex-wrap gap-3">
-                  <div>
+              <form onSubmit={handleSavePackage} className="space-y-5 animate-in fade-in duration-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-neutral-100 gap-3">
+                  <div className="min-w-0">
                     <h3 className="text-base font-extrabold text-neutral-900">
                       {editingPackageId
                         ? formPackageType === 'PUBLIC_EVENT'
@@ -923,20 +913,20 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => {
                         setIsCreatingNew(false);
                         setEditingPackageId(null);
                       }}
-                      className="px-3.5 py-1.5 text-xs font-bold text-neutral-600 hover:text-neutral-900"
+                      className="flex-1 sm:flex-none px-3.5 py-2 text-xs font-bold text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-xl text-xs font-black shadow-md transition-colors"
+                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-xl text-xs font-black shadow-md transition-colors cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{formPackageType === 'PUBLIC_EVENT' ? 'Save Public Event Menu' : 'Save Package Preset'}</span>
@@ -944,8 +934,13 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   </div>
                 </div>
 
+                {/* Desktop 2-Column Responsive Editor Layout */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                  {/* LEFT COLUMN: Identity, Type, Description & Menu Line Items / Add-Ons */}
+                  <div className="xl:col-span-7 space-y-4 min-w-0">
+
                 {/* Package Menu Type Toggle */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className={`grid grid-cols-1 sm:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-3`}>
                   <button
                     type="button"
                     onClick={() => setFormPackageType('PRIVATE_CATERING')}
@@ -1076,7 +1071,9 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   />
                 </div>
 
-                {/* Financials & Throughput Metrics */}
+                {/* Financials & Throughput Metrics (Right Column on Desktop) */}
+                </div>
+                <div className="xl:col-span-5 space-y-4 min-w-0">
                 {formPackageType === 'PUBLIC_EVENT' ? (
                   <div className="space-y-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200/80">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1190,7 +1187,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     </div>
                   </div>
                 ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-50/50 p-4 rounded-2xl border border-amber-200/60">
+                <div className="grid grid-cols-2 gap-3 bg-amber-50/50 p-4 rounded-2xl border border-amber-200/60">
                   <div>
                     <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
                       Base Price / Head ($)
@@ -1391,36 +1388,46 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
 
                   <div className="space-y-2">
                     {formTieredPricing.map((tier, idx) => (
-                      <div key={idx} className="flex items-center gap-2 bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-xs">
-                        <span className="text-2xs font-bold text-neutral-400 w-12">Tier {idx + 1}:</span>
-                        
-                        <div className="flex items-center gap-1">
-                          <span className="text-2xs text-neutral-500">Min:</span>
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 items-center gap-2 bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-xs">
+                        <div className="col-span-2 sm:col-span-2 flex items-center justify-between">
+                          <span className="text-2xs font-bold text-neutral-500">Tier {idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTier(idx)}
+                            className="sm:hidden p-1 text-neutral-400 hover:text-rose-600 rounded-md transition-colors"
+                            aria-label="Remove tier"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="sm:col-span-3 flex items-center gap-1">
+                          <span className="text-2xs text-neutral-500 shrink-0">Min:</span>
                           <input
                             type="number"
                             min={1}
                             value={tier.minHeadcount}
                             onChange={(e) => handleUpdateTier(idx, 'minHeadcount', e.target.value)}
-                            className="w-16 p-1 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
+                            className="w-full min-w-0 p-1.5 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
                           />
                         </div>
 
-                        <div className="flex items-center gap-1">
-                          <span className="text-2xs text-neutral-500">Max:</span>
+                        <div className="sm:col-span-3 flex items-center gap-1">
+                          <span className="text-2xs text-neutral-500 shrink-0">Max:</span>
                           <input
                             type="number"
                             min={tier.minHeadcount}
                             value={tier.maxHeadcount || ''}
-                            placeholder="Unlimited"
+                            placeholder="∞"
                             onChange={(e) => handleUpdateTier(idx, 'maxHeadcount', e.target.value)}
-                            className="w-20 p-1 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
+                            className="w-full min-w-0 p-1.5 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
                           />
                         </div>
 
-                        <div className="flex items-center gap-1 ml-auto">
-                          <span className="text-2xs text-neutral-500">Price/Head:</span>
-                          <div className="relative">
-                            <DollarSign className="w-3 h-3 absolute left-1.5 top-1.5 text-neutral-400 pointer-events-none" />
+                        <div className="col-span-2 sm:col-span-3 flex items-center gap-1">
+                          <span className="text-2xs text-neutral-500 shrink-0">$/Head:</span>
+                          <div className="relative flex-1 min-w-0">
+                            <DollarSign className="w-3 h-3 absolute left-1.5 top-2 text-neutral-400 pointer-events-none" />
                             <input
                               type="text"
                               inputMode="decimal"
@@ -1436,18 +1443,21 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                                 handleUpdateTier(idx, 'pricePerPerson', isNaN(parsed) ? 0 : parsed);
                               }}
                               placeholder="0.00"
-                              className="w-20 pl-5 pr-1 py-1 bg-white border border-neutral-300 rounded-md text-xs font-bold text-amber-600 focus:outline-none"
+                              className="w-full min-w-0 pl-5 pr-1.5 py-1.5 bg-white border border-neutral-300 rounded-md text-xs font-bold text-amber-600 focus:outline-none"
                             />
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTier(idx)}
-                          className="p-1 text-neutral-400 hover:text-rose-600 rounded-md transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="hidden sm:flex sm:col-span-1 justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTier(idx)}
+                            className="p-1 text-neutral-400 hover:text-rose-600 rounded-md transition-colors"
+                            aria-label="Remove tier"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1485,11 +1495,11 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   <div className="space-y-2">
                     {formLineItems.map((item, idx) => (
                       <div key={idx} className="p-3 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-2">
-                        <div className="flex items-center gap-2">
+                        <div className="grid grid-cols-12 items-center gap-2">
                           <select
                             value={item.category || 'entree'}
                             onChange={(e) => handleUpdateLineItem(idx, 'category', e.target.value)}
-                            className="p-1.5 bg-white border border-neutral-300 rounded-lg text-2xs font-bold uppercase"
+                            className="col-span-5 sm:col-span-3 p-1.5 bg-white border border-neutral-300 rounded-lg text-2xs font-bold uppercase"
                           >
                             <option value="entree">Entree</option>
                             <option value="side">Side</option>
@@ -1498,15 +1508,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                             <option value="service">Service/Staff</option>
                           </select>
 
-                          <input
-                            type="text"
-                            value={item.title}
-                            onChange={(e) => handleUpdateLineItem(idx, 'title', e.target.value)}
-                            placeholder="Item Title (e.g., Crispy Katsu Bowl)"
-                            className="flex-1 p-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-bold"
-                          />
-
-                          <div className="relative w-24">
+                          <div className="col-span-5 sm:col-span-2 relative sm:order-3">
                             <DollarSign className="w-3 h-3 absolute left-1.5 top-2 text-neutral-400 pointer-events-none" />
                             <input
                               type="text"
@@ -1527,13 +1529,24 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                             />
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveLineItem(idx)}
-                            className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="col-span-2 sm:col-span-1 flex justify-end sm:order-4">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLineItem(idx)}
+                              className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg transition-colors"
+                              aria-label="Remove line item"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <input
+                            type="text"
+                            value={item.title}
+                            onChange={(e) => handleUpdateLineItem(idx, 'title', e.target.value)}
+                            placeholder="Item Title (e.g., Crispy Katsu Bowl)"
+                            className="col-span-12 sm:col-span-6 sm:order-2 p-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-bold min-w-0"
+                          />
                         </div>
 
                         <input
@@ -1588,45 +1601,68 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     </button>
                   </div>
                 </div>
+                </div>
+                </div>
               </form>
             ) : (
               /* Package Cards List */
               <div className="space-y-4">
-                {/* Filter Bar: All vs Private Catering vs Public Event Menus */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
-                  <div className="inline-flex items-center p-1 bg-neutral-100 rounded-xl border border-neutral-200">
+                {/* Filter Bar & Create Actions Toolbar */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
+                  <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-neutral-100 rounded-xl border border-neutral-200 gap-1 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('ALL')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'ALL'
                           ? 'bg-neutral-900 text-white shadow-2xs'
                           : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
-                      All Menus ({packages.length})
+                      All ({packages.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('PRIVATE_CATERING')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'PRIVATE_CATERING'
                           ? 'bg-amber-400 text-neutral-950 shadow-2xs'
                           : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
-                      Private Catering ({packages.filter(p => p.packageType !== 'PUBLIC_EVENT').length})
+                      <span className="sm:hidden">Catering ({packages.filter(p => p.packageType !== 'PUBLIC_EVENT').length})</span>
+                      <span className="hidden sm:inline">Private Catering ({packages.filter(p => p.packageType !== 'PUBLIC_EVENT').length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('PUBLIC_EVENT')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'PUBLIC_EVENT'
                           ? 'bg-emerald-500 text-neutral-950 shadow-2xs'
                           : 'text-neutral-600 hover:text-neutral-900'
                       }`}
                     >
-                      Public Event Menus ({packages.filter(p => p.packageType === 'PUBLIC_EVENT').length})
+                      <span className="sm:hidden">Public ({packages.filter(p => p.packageType === 'PUBLIC_EVENT').length})</span>
+                      <span className="hidden sm:inline">Public Event Menus ({packages.filter(p => p.packageType === 'PUBLIC_EVENT').length})</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => handleStartCreate('PRIVATE_CATERING')}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      <span>Catering Package</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStartCreate('PUBLIC_EVENT')}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      <span>Public Event Menu</span>
                     </button>
                   </div>
                 </div>
@@ -1678,7 +1714,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     );
                   }
                   return (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-4`}>
                       {visiblePackages.map(pkg => {
                         const isPublicPkg = pkg.packageType === 'PUBLIC_EVENT';
                         const minGuar = Number(pkg.minimumGuaranteeAmount) || 0;
@@ -1686,12 +1722,13 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                         return (
                       <div 
                         key={pkg.id}
-                        className={`bg-neutral-50 hover:bg-white border rounded-2xl p-4.5 space-y-3 transition-all hover:shadow-sm ${
+                        className={`bg-neutral-50 hover:bg-white border rounded-2xl p-4 sm:p-4.5 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-w-0 ${
                           isPublicPkg
                             ? 'border-emerald-200 hover:border-emerald-400'
                             : 'border-neutral-200 hover:border-neutral-300'
                         }`}
                       >
+                        <div className="space-y-3 min-w-0">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1765,7 +1802,9 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between pt-2 border-t border-neutral-200/60 flex-wrap gap-2">
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2.5 border-t border-neutral-200/60 flex-wrap gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <button
                               onClick={() => handleStartEdit(pkg)}
@@ -1930,15 +1969,16 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   />
                 </div>
 
-                <div className="sm:col-span-1 pt-4">
+                <div className="sm:col-span-1 sm:pt-4">
                   <button
                     type="button"
                     disabled={savingPresets || !newExtraName.trim()}
                     onClick={handleAddExtraPreset}
-                    className="w-full py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-amber-400 font-bold text-xs rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-xs"
+                    className="w-full py-2.5 sm:py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-amber-400 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     title="Add and save preset to truck profile"
                   >
                     <Plus className="w-4 h-4" />
+                    <span className="sm:hidden">Add Upgrade Extra</span>
                   </button>
                 </div>
               </div>
@@ -1955,7 +1995,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   No upgrade extras saved to truck profile yet. Add your standard drink bars, dessert trays, or equipment fees above.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className={`grid grid-cols-1 sm:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-3`}>
                   {extrasPresets.map(extra => (
                     <div key={extra.id} className="p-3.5 bg-white border border-neutral-200 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                       <div>
