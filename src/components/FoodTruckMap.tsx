@@ -11,9 +11,9 @@ if (L && L.DomUtil) {
       return new L.Point(0, 0);
     }
     try {
-      return el._leaflet_pos || new L.Point(0, 0);
+      return originalGetPosition ? originalGetPosition.call(L.DomUtil, el) : (el._leaflet_pos || new L.Point(0, 0));
     } catch (_) {
-      return new L.Point(0, 0);
+      return el._leaflet_pos || new L.Point(0, 0);
     }
   };
 }
@@ -38,7 +38,7 @@ export interface FoodTruckMapProps {
   onSelectShift?: (schedule: Schedule, truck: Truck | null, location: Location | null) => void;
   onSelectLocation?: (location: Location) => void;
   height?: string;
-  targetCenter?: { lat: number; lng: number; label?: string } | null;
+  targetCenter?: { lat: number; lng: number; label?: string; showPin?: boolean } | null;
   selectedCity?: string | null;
 }
 
@@ -208,12 +208,27 @@ function getScheduleStatus(schedule: Schedule, todayStr: string): 'ACTIVE_NOW' |
   return 'ACTIVE_NOW';
 }
 
-// Leaflet OpenStreetMap Custom DivIcon constructor
+// Module-level cache so Leaflet Marker icon references remain referentially stable across re-renders.
+// Recreating L.divIcon() on every render causes react-leaflet to tear down the marker DOM and close open Popups!
+const leafletIconCache = new Map<string, L.DivIcon>();
+
+const LEAFLET_TARGET_PIN_ICON = L.divIcon({
+  className: 'custom-leaflet-target-icon',
+  html: `<div style="width: 28px; height: 28px; border-radius: 9999px; background-color: #6366f1; border: 3px solid white; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">📍</div>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+});
+
+// Leaflet OpenStreetMap Custom DivIcon constructor (cached)
 function getLeafletTruckMarkerIcon(
   status: ScheduleStatus,
   isSelected: boolean,
   logoUrl?: string
-) {
+): L.DivIcon {
+  const cacheKey = `${status}|${isSelected ? '1' : '0'}|${logoUrl || ''}`;
+  const cached = leafletIconCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = isSelected ? 44 : 36;
   const borderColor = status === 'ACTIVE_NOW' 
     ? '#10b981' 
@@ -222,22 +237,26 @@ function getLeafletTruckMarkerIcon(
     ? '#ecfdf5' 
     : (status === 'SCHEDULED_LATER' ? '#fffbeb' : '#fef2f2');
 
+  let icon: L.DivIcon;
   if (logoUrl) {
-    return L.divIcon({
+    icon = L.divIcon({
       className: 'custom-leaflet-truck-icon',
-      html: `<div style="width: ${size}px; height: ${size}px; border-radius: 9999px; border: 3px solid ${borderColor}; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); background-color: white;"><img src="${logoUrl}" style="width: 100%; height: 100%; object-fit: cover;" /></div>`,
+      html: `<div style="width: ${size}px; height: ${size}px; border-radius: 9999px; border: 3px solid ${borderColor}; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); background-color: white; cursor: pointer;"><img src="${logoUrl}" style="width: 100%; height: 100%; object-fit: cover; pointer-events: none;" /></div>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+    });
+  } else {
+    const iconEmoji = status === 'ACTIVE_NOW' ? '🚚' : (status === 'SCHEDULED_LATER' ? '⏰' : '📍');
+    icon = L.divIcon({
+      className: 'custom-leaflet-truck-icon',
+      html: `<div style="width: ${size}px; height: ${size}px; border-radius: 9999px; border: 3px solid ${borderColor}; background-color: ${badgeBg}; display: flex; align-items: center; justify-content: center; font-size: ${isSelected ? 20 : 16}px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); cursor: pointer;">${iconEmoji}</div>`,
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
     });
   }
 
-  const iconEmoji = status === 'ACTIVE_NOW' ? '🚚' : (status === 'SCHEDULED_LATER' ? '⏰' : '📍');
-  return L.divIcon({
-    className: 'custom-leaflet-truck-icon',
-    html: `<div style="width: ${size}px; height: ${size}px; border-radius: 9999px; border: 3px solid ${borderColor}; background-color: ${badgeBg}; display: flex; align-items: center; justify-content: center; font-size: ${isSelected ? 20 : 16}px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);">${iconEmoji}</div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
+  leafletIconCache.set(cacheKey, icon);
+  return icon;
 }
 
 // Generate Google Maps marker icon
@@ -346,7 +365,14 @@ function LeafletMapRecenter({
       return;
     }
 
-    const key = `${center[0]},${center[1]}`;
+    const locCoordsKey = locations
+      ? Object.values(locations)
+          .filter(l => !l.isArchived && typeof l.latitude === 'number' && typeof l.longitude === 'number')
+          .map(l => `${l.id}:${l.latitude},${l.longitude}`)
+          .sort()
+          .join('|')
+      : '';
+    const key = `${center[0].toFixed(4)},${center[1].toFixed(4)}|${locCoordsKey}`;
     if (prevKeyRef.current !== key) {
       prevKeyRef.current = key;
 
@@ -437,6 +463,8 @@ export function FoodTruckMap({
 
   // Defaulting to false for instant OpenStreetMap failover safety
   const [useGoogleMaps, setUseGoogleMaps] = useState<boolean>(false);
+  const [googleMapVersion, setGoogleMapVersion] = useState<number>(0);
+  const [googleEngineNotice, setGoogleEngineNotice] = useState<string | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [activeLocationCount, setActiveLocationCount] = useState(0);
@@ -512,6 +540,8 @@ export function FoodTruckMap({
   onSelectShiftRef.current = onSelectShift;
   const onSelectLocationRef = useRef(onSelectLocation);
   onSelectLocationRef.current = onSelectLocation;
+  const onSelectScheduleRef = useRef(onSelectSchedule);
+  onSelectScheduleRef.current = onSelectSchedule;
 
   const buildGoogleMapsRosterHtml = (locScheds: Schedule[], location: Location) => {
     const scheduleRows = locScheds.map(s => {
@@ -715,28 +745,40 @@ export function FoodTruckMap({
   // =========================================================================
   useEffect(() => {
     let isCancelled = false;
+    let scriptEl: HTMLScriptElement | null = null;
+    let handleLoadRef: (() => void) | null = null;
+    let handleErrorRef: (() => void) | null = null;
 
     // Attach global Google Maps auth & quota error interceptor
     (window as any).gm_authFailure = () => {
-      console.warn("Google Maps limit hit on homepage. Switching to open-source OpenStreetMap.");
+      console.warn('Google Maps authentication/domain error. Switching to OpenStreetMap.');
       if (!isCancelled) {
+        setGoogleEngineNotice('Google Maps API key is not authorized for this domain — switched to OpenStreetMap.');
         setUseGoogleMaps(false);
       }
     };
 
     if (!useGoogleMaps) {
+      mapInstanceRef.current = null;
+      clustererRef.current = null;
+      infoWindowRef.current = null;
+      searchMarkerRef.current = null;
+      googleCityPolygonRef.current = null;
       setMapLoaded(true);
       return;
     }
 
+    setGoogleEngineNotice(null);
+
     const apiKey = DEFAULT_MAP_KEY;
     if (!apiKey) {
-      console.warn("Google Maps limit hit on homepage. Switching to open-source OpenStreetMap.");
+      setGoogleEngineNotice('Google Maps API key is not configured — using OpenStreetMap.');
       setUseGoogleMaps(false);
       return;
     }
 
     const initMap = () => {
+      if (isCancelled) return;
       const targetCanvas = homepageMapRef.current || mapRef.current;
       // Guard line: Wait until DOM canvas element is 100% drawn
       if (!targetCanvas) return;
@@ -757,9 +799,12 @@ export function FoodTruckMap({
         });
 
         mapInstanceRef.current = map;
+        clustererRef.current = null;
         infoWindowRef.current = new google.maps.InfoWindow();
         setMapLoaded(true);
         setMapError(null);
+        // Always bump version so marker sync runs reliably on every newly created map canvas
+        setGoogleMapVersion((v) => v + 1);
 
         // Track Maps API invocation telemetry
         visitorTrackingService.trackMapsApiUsage(
@@ -769,38 +814,60 @@ export function FoodTruckMap({
           'Interactive Google Maps JS Canvas Loaded'
         );
       } catch (err: any) {
-        console.warn("Google Maps limit hit on homepage. Switching to open-source OpenStreetMap.", err);
+        console.warn('Google Maps failed to initialize. Switching to OpenStreetMap.', err);
+        setGoogleEngineNotice('Google Maps failed to load — switched to OpenStreetMap.');
         setUseGoogleMaps(false);
       }
     };
 
     if ((window as any).google && (window as any).google.maps) {
-      initMap();
-    } else {
-      const scriptId = 'google-maps-js-sdk';
-      let script = document.getElementById(scriptId) as HTMLScriptElement;
-
-      if (!script) {
-        script = document.createElement('script');
-        script.id = scriptId;
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-      }
-
-      const handleLoad = () => { if (!isCancelled) initMap(); };
-      const handleError = () => {
-        console.warn("Google Maps limit hit on homepage. Switching to open-source OpenStreetMap.");
-        if (!isCancelled) setUseGoogleMaps(false);
+      // Wait a tick for the Google Maps canvas div to mount cleanly after engine toggle
+      const rafId = requestAnimationFrame(() => initMap());
+      return () => {
+        isCancelled = true;
+        cancelAnimationFrame(rafId);
+        if (clustererRef.current) {
+          clustererRef.current.clearMarkers();
+          clustererRef.current = null;
+        }
+        markersRef.current.forEach(m => {
+          try { m.setMap(null); } catch (_) {}
+        });
+        markersRef.current = [];
+        mapInstanceRef.current = null;
       };
-
-      script.addEventListener('load', handleLoad);
-      script.addEventListener('error', handleError);
     }
+
+    const scriptId = 'google-maps-js-sdk';
+    scriptEl = document.getElementById(scriptId) as HTMLScriptElement | null;
+
+    if (!scriptEl) {
+      scriptEl = document.createElement('script');
+      scriptEl.id = scriptId;
+      scriptEl.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
+      scriptEl.async = true;
+      scriptEl.defer = true;
+      document.head.appendChild(scriptEl);
+    }
+
+    handleLoadRef = () => {
+      if (!isCancelled) initMap();
+    };
+    handleErrorRef = () => {
+      console.warn('Google Maps script failed to load. Switching to OpenStreetMap.');
+      if (!isCancelled) {
+        setGoogleEngineNotice('Could not load Google Maps script — switched to OpenStreetMap.');
+        setUseGoogleMaps(false);
+      }
+    };
+
+    scriptEl.addEventListener('load', handleLoadRef);
+    scriptEl.addEventListener('error', handleErrorRef);
 
     return () => {
       isCancelled = true;
+      if (scriptEl && handleLoadRef) scriptEl.removeEventListener('load', handleLoadRef);
+      if (scriptEl && handleErrorRef) scriptEl.removeEventListener('error', handleErrorRef);
       if (clustererRef.current) {
         clustererRef.current.clearMarkers();
         clustererRef.current = null;
@@ -809,6 +876,7 @@ export function FoodTruckMap({
         try { m.setMap(null); } catch (_) {}
       });
       markersRef.current = [];
+      mapInstanceRef.current = null;
     };
   }, [useGoogleMaps]);
 
@@ -816,7 +884,7 @@ export function FoodTruckMap({
   // GOOGLE MAPS MARKER & PIN RE-SYNC EFFECT
   // =========================================================================
   useEffect(() => {
-    if (!useGoogleMaps || !mapLoaded || !mapInstanceRef.current || !(window as any).google?.maps) return;
+    if (!useGoogleMaps || googleMapVersion === 0 || !mapInstanceRef.current || !(window as any).google?.maps) return;
 
     const map = mapInstanceRef.current;
 
@@ -916,8 +984,8 @@ export function FoodTruckMap({
       (marker as any).__scheduleIds = locScheds.map(s => s.id);
 
       marker.addListener('click', () => {
-        if (onSelectSchedule && locScheds[0]) {
-          onSelectSchedule(locScheds[0].id);
+        if (onSelectScheduleRef.current && locScheds[0]) {
+          onSelectScheduleRef.current(locScheds[0].id);
         }
 
         if (infoWindowRef.current) {
@@ -997,64 +1065,54 @@ export function FoodTruckMap({
         map.setZoom(14);
       }
     }
-  }, [useGoogleMaps, mapLoaded, activeLocationsList, fallbackLocationsList, unscheduledLocationsList, trucks, legendFilter, todayStr, onSelectSchedule]);
+  }, [useGoogleMaps, googleMapVersion, activeLocationsList, fallbackLocationsList, unscheduledLocationsList, trucks, legendFilter, todayStr]);
 
   // Lightweight effect to update marker bounce animation without re-instantiating markers or destroying InfoWindow
   useEffect(() => {
-    if (!useGoogleMaps || !mapLoaded || markersRef.current.length === 0 || !(window as any).google?.maps) return;
+    if (!useGoogleMaps || googleMapVersion === 0 || markersRef.current.length === 0 || !(window as any).google?.maps) return;
     markersRef.current.forEach(m => {
       const isSelected = selectedScheduleId && (m as any).__scheduleIds?.includes(selectedScheduleId);
       m.setAnimation(isSelected ? google.maps.Animation.BOUNCE : null);
     });
-  }, [selectedScheduleId, useGoogleMaps, mapLoaded]);
+  }, [selectedScheduleId, useGoogleMaps, googleMapVersion]);
 
   // Google Maps target center geocoding pan
   useEffect(() => {
-    if (!useGoogleMaps || !mapLoaded || !mapInstanceRef.current || !targetCenter || !(window as any).google?.maps) return;
+    if (!useGoogleMaps || googleMapVersion === 0 || !mapInstanceRef.current || !targetCenter || !(window as any).google?.maps) return;
 
     const map = mapInstanceRef.current;
     const pos = { lat: targetCenter.lat, lng: targetCenter.lng };
 
     map.panTo(pos);
-    map.setZoom(15);
+    map.setZoom(14);
 
     if (searchMarkerRef.current) {
       searchMarkerRef.current.setMap(null);
+      searchMarkerRef.current = null;
     }
 
-    const marker = new google.maps.Marker({
-      position: pos,
-      map,
-      title: targetCenter.label || 'Searched Address',
-      animation: google.maps.Animation.DROP,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 12,
-        fillColor: '#6366f1',
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 3.5
-      }
-    });
-
-    if (!infoWindowRef.current) {
-      infoWindowRef.current = new google.maps.InfoWindow();
+    if (targetCenter.showPin) {
+      const marker = new google.maps.Marker({
+        position: pos,
+        map,
+        title: targetCenter.label || 'Searched Address',
+        animation: google.maps.Animation.DROP,
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 10,
+          fillColor: '#6366f1',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 3
+        }
+      });
+      searchMarkerRef.current = marker;
     }
-
-    infoWindowRef.current.setContent(`
-      <div style="padding: 6px 10px; font-family: system-ui, sans-serif;">
-        <div style="font-weight: 700; font-size: 13px; color: #0f172a;">📍 ${targetCenter.label || 'Searched Address'}</div>
-        <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Centered via Geocoding</div>
-      </div>
-    `);
-    infoWindowRef.current.open(map, marker);
-
-    searchMarkerRef.current = marker;
-  }, [useGoogleMaps, mapLoaded, targetCenter]);
+  }, [useGoogleMaps, googleMapVersion, targetCenter]);
 
   // Google Maps city boundary polygon outline
   useEffect(() => {
-    if (!useGoogleMaps || !mapLoaded || !mapInstanceRef.current || !(window as any).google?.maps) return;
+    if (!useGoogleMaps || googleMapVersion === 0 || !mapInstanceRef.current || !(window as any).google?.maps) return;
 
     const map = mapInstanceRef.current;
 
@@ -1082,7 +1140,7 @@ export function FoodTruckMap({
       gPaths.forEach(p => bounds.extend(p));
       map.fitBounds(bounds, { top: 35, bottom: 35, left: 35, right: 35 });
     }
-  }, [useGoogleMaps, mapLoaded, selectedCity, cityPolygonCoords]);
+  }, [useGoogleMaps, googleMapVersion, selectedCity, cityPolygonCoords]);
 
   // Compute map center for Leaflet
   const leafletCenter: [number, number] = useMemo(() => {
@@ -1159,6 +1217,20 @@ export function FoodTruckMap({
         </div>
       </div>
 
+      {/* Map Engine Fallback Notice */}
+      {googleEngineNotice && (
+        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800/60 text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+          <span>{googleEngineNotice}</span>
+          <button
+            type="button"
+            onClick={() => setGoogleEngineNotice(null)}
+            className="text-amber-600 hover:text-amber-900 dark:text-amber-300 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Map Canvas Area (Isolated z-0 so it stays strictly in the background) */}
       <div
         className="relative w-full flex-1 min-h-[440px] overflow-hidden z-0 isolate"
@@ -1174,7 +1246,6 @@ export function FoodTruckMap({
             center={leafletCenter}
             zoom={13}
             scrollWheelZoom={false}
-            closePopupOnClick={false}
             style={{ height: height === '100%' ? '100%' : height, minHeight: '420px', width: '100%', zIndex: 0 }}
           >
             <TileLayer
@@ -1201,20 +1272,16 @@ export function FoodTruckMap({
               />
             )}
 
-            {/* Plot Searched Address Pin if present */}
-            {targetCenter && (
+            {/* Plot Searched Address / GPS Pin ONLY when explicitly requested via showPin */}
+            {targetCenter?.showPin && (
               <Marker
                 position={[targetCenter.lat, targetCenter.lng]}
-                icon={L.divIcon({
-                  className: 'custom-leaflet-target-icon',
-                  html: `<div style="width: 28px; height: 28px; border-radius: 9999px; background-color: #6366f1; border: 3px solid white; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 12px;">📍</div>`,
-                  iconSize: [28, 28],
-                  iconAnchor: [14, 14],
-                })}
+                icon={LEAFLET_TARGET_PIN_ICON}
+                zIndexOffset={50}
               >
                 <Popup>
                   <div className="p-1 font-sans text-xs">
-                    <strong className="text-slate-900 font-bold block">{targetCenter.label || 'Searched Address'}</strong>
+                    <strong className="text-slate-900 font-bold block">{targetCenter.label || 'Your Location'}</strong>
                     <span className="text-slate-500 text-[10px]">Centered Location Pin</span>
                   </div>
                 </Popup>
@@ -1236,27 +1303,32 @@ export function FoodTruckMap({
 
                 const isSelected = locScheds.some(s => s.id === selectedScheduleId);
                 const primaryTruck = trucks[locScheds[0]?.truckId];
-                const icon = getLeafletTruckMarkerIcon(locStatus, isSelected, primaryTruck?.logo);
+                // Keep icon reference completely stable on click so Leaflet never tears down the marker DOM while opening Popup
+                const icon = getLeafletTruckMarkerIcon(locStatus, false, primaryTruck?.logo);
 
                 return (
                   <Marker
                     key={`osm-loc-${location.id}`}
                     position={position}
                     icon={icon}
+                    zIndexOffset={isSelected ? 500 : 200}
                     eventHandlers={{
-                      click: () => {
+                      click: (e) => {
                         setExpandedScheduleId(null);
-                        if (onSelectSchedule && locScheds[0]) {
-                          onSelectSchedule(locScheds[0].id);
+                        if (onSelectScheduleRef.current && locScheds[0]) {
+                          onSelectScheduleRef.current(locScheds[0].id);
+                        }
+                        try {
+                          e.target.openPopup();
+                        } catch {
+                          // ignore
                         }
                       }
                     }}
                   >
-                    <Popup 
-                      maxWidth={340} 
+                    <Popup
+                      maxWidth={340}
                       minWidth={285}
-                      closeOnClick={false}
-                      autoClose={false}
                     >
                       {(() => {
                         const expandedSchedule = locScheds.find(s => s.id === expandedScheduleId);

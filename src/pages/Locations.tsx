@@ -159,7 +159,7 @@ export function Locations() {
 
   // Map Selection & Panning
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
-  const [mapTargetCenter, setMapTargetCenter] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const [mapTargetCenter, setMapTargetCenter] = useState<{ lat: number; lng: number; label?: string; showPin?: boolean } | null>(null);
 
   // Modals
   const [selectedLocationForModal, setSelectedLocationForModal] = useState<Location | null>(null);
@@ -387,27 +387,10 @@ export function Locations() {
     return dict;
   }, [showAllHubsOnMap, selectedDaySchedules, cityActiveLocations, locationsMap]);
 
-  // Auto-pan map when selectedDate or selectedCity changes
+  // Reset manual map pan target when switching dates or cities so FoodTruckMap fits all active pins cleanly
   useEffect(() => {
-    const targetLocs =
-      selectedDaySchedules.length > 0
-        ? selectedDaySchedules
-            .map((s) => locationsMap[s.locationId])
-            .filter((l): l is Location => Boolean(l && typeof l.latitude === 'number' && typeof l.longitude === 'number'))
-        : cityActiveLocations.filter(
-            (l) => typeof l.latitude === 'number' && typeof l.longitude === 'number'
-          );
-
-    if (targetLocs.length > 0) {
-      const avgLat = targetLocs.reduce((sum, l) => sum + (l.latitude || 0), 0) / targetLocs.length;
-      const avgLng = targetLocs.reduce((sum, l) => sum + (l.longitude || 0), 0) / targetLocs.length;
-      setMapTargetCenter({
-        lat: avgLat,
-        lng: avgLng,
-        label: selectedCity === 'ALL' ? 'Selected Stops' : selectedCity
-      });
-    }
-  }, [selectedDate, selectedCity, selectedDaySchedules, cityActiveLocations, locationsMap]);
+    setMapTargetCenter(null);
+  }, [selectedDate, selectedCity]);
 
   const handleSelectDate = (ymd: string) => {
     setSelectedDate(ymd);
@@ -445,7 +428,7 @@ export function Locations() {
           label: 'Current Location',
           source: 'gps_search'
         });
-        setMapTargetCenter({ ...coords, label: 'Near Me' });
+        setMapTargetCenter({ ...coords, label: 'Your Location', showPin: true });
         setGpsLoading(false);
       },
       () => {
@@ -459,7 +442,7 @@ export function Locations() {
   const handleFocusShiftOnMap = (sched: Schedule, loc?: Location | null) => {
     setSelectedScheduleId(sched.id);
     if (loc?.latitude && loc?.longitude) {
-      setMapTargetCenter({ lat: loc.latitude, lng: loc.longitude, label: loc.name });
+      setMapTargetCenter({ lat: loc.latitude, lng: loc.longitude, label: loc.name, showPin: false });
     }
     if (window.innerWidth < 1024) {
       setMobilePane('map');
