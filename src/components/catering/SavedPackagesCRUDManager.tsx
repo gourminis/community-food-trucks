@@ -759,72 +759,64 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
   const isFormOpen = isCreatingNew || editingPackageId !== null;
 
   const contentLayout = (
-    <div className={`bg-white w-full overflow-hidden ${isStandalonePage ? 'rounded-2xl sm:rounded-3xl border border-neutral-200 shadow-sm' : 'max-w-6xl rounded-2xl sm:rounded-3xl border border-neutral-200 shadow-2xl my-auto max-h-[92vh]'} flex flex-col`}>
+    <div className={`bg-white w-full overflow-hidden ${isStandalonePage ? 'rounded-2xl border border-slate-200 shadow-xs' : 'max-w-6xl rounded-2xl border border-slate-200 shadow-2xl my-auto max-h-[92vh]'} flex flex-col`}>
       
-      {/* Top Header Bar */}
-      <div className="bg-neutral-900 text-white px-4 py-4 sm:px-6 sm:py-5 border-b border-neutral-800 space-y-3.5 shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 sm:p-3 bg-amber-400/20 text-amber-400 rounded-xl sm:rounded-2xl border border-amber-400/30 shrink-0">
-              <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+      {/* Compact Brand-Matched Light Header Bar */}
+      <div className="bg-white px-4 py-3.5 sm:px-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shrink-0">
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-200/70 flex items-center justify-center shrink-0">
+              <Package className="w-4.5 h-4.5" />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950">
-                  {isStandalonePage ? 'Operations & Menu Engineering' : 'Menu Package Builder'}
-                </span>
-                <span className="text-xs text-neutral-400 hidden md:inline">1-Click RFP Bid Templates &amp; Quote Presets</span>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
+                  Catering Menu Packages &amp; Presets
+                </h2>
+                {availableTrucks.length > 1 ? (
+                  <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2 py-0.5 max-w-[220px]">
+                    <TruckIcon className="w-3 h-3 text-indigo-600 shrink-0" />
+                    <select
+                      value={activeTruckId}
+                      onChange={(e) => handleTruckSwitch(e.target.value)}
+                      aria-label="Select food truck to manage packages"
+                      className="bg-transparent text-slate-800 font-semibold text-[11px] focus:outline-none cursor-pointer min-w-0 truncate"
+                    >
+                      {availableTrucks.map(t => (
+                        <option key={t.id} value={t.id} className="bg-white text-slate-900">
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 rounded-lg truncate max-w-[180px]">
+                    <TruckIcon className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{resolvedTruckName}</span>
+                  </span>
+                )}
               </div>
-              <h2 className="text-base sm:text-xl font-black text-white mt-1 leading-tight">
-                Manage Catering Packages &amp; Presets
-              </h2>
+              <p className="text-[11px] text-slate-500 hidden sm:block">
+                Reusable 1-click catering packages, public event menus, upgrade extras &amp; fee presets.
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {!isStandalonePage && onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close package manager"
-                className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-neutral-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
+          {!isStandalonePage && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close package manager"
+              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0 lg:hidden"
+            >
+              <X className="w-4.5 h-4.5" />
+            </button>
+          )}
         </div>
 
-        {/* Second Row: Truck Selector + Segmented Navigation Tabs */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-1 border-t border-neutral-800/80">
-          <div className="min-w-0">
-            {availableTrucks.length > 1 ? (
-              <div className="flex items-center gap-2 bg-neutral-800 border border-amber-400/40 rounded-xl px-3 py-1.5 shadow-inner w-full sm:w-auto max-w-full">
-                <TruckIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="text-[10px] font-black uppercase tracking-wider text-neutral-400 shrink-0">Truck:</span>
-                <select
-                  value={activeTruckId}
-                  onChange={(e) => handleTruckSwitch(e.target.value)}
-                  aria-label="Select food truck to manage packages"
-                  className="bg-transparent text-amber-400 font-black text-xs focus:outline-none cursor-pointer pr-1 min-w-0 flex-1 truncate"
-                >
-                  {availableTrucks.map(t => (
-                    <option key={t.id} value={t.id} className="bg-neutral-900 text-white">
-                      {t.name}{t.cuisine ? ` (${t.cuisine})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-400 bg-neutral-800/90 border border-neutral-700 px-3 py-1.5 rounded-xl max-w-full truncate">
-                <TruckIcon className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{resolvedTruckName}</span>
-              </span>
-            )}
-          </div>
-
-          {/* Sub-tab Navigation (3-col grid on mobile so nothing clips, inline-flex on desktop) */}
-          <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-neutral-800/90 rounded-xl border border-neutral-700/60 gap-1 w-full lg:w-auto">
+        {/* Right: Segmented Tabs + Optional Modal Close */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/80 gap-0.5 w-full lg:w-auto">
             <button
               type="button"
               onClick={() => {
@@ -832,10 +824,10 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'PACKAGES'
-                  ? 'bg-amber-400 text-neutral-950 shadow-xs'
-                  : 'text-neutral-300 hover:text-white'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <span className="sm:hidden">Packages ({packages.length})</span>
@@ -848,10 +840,10 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'EXTRAS_PRESETS'
-                  ? 'bg-amber-400 text-neutral-950 shadow-xs'
-                  : 'text-neutral-300 hover:text-white'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <span className="sm:hidden">Extras ({extrasPresets.length})</span>
@@ -864,29 +856,40 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 setIsCreatingNew(false);
                 setEditingPackageId(null);
               }}
-              className={`px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-center truncate cursor-pointer ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all text-center truncate cursor-pointer ${
                 activeTabMode === 'FEES_PRESETS'
-                  ? 'bg-amber-400 text-neutral-950 shadow-xs'
-                  : 'text-neutral-300 hover:text-white'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <span className="sm:hidden">Fees ({feePresets.length})</span>
               <span className="hidden sm:inline">Fees &amp; Discounts ({feePresets.length})</span>
             </button>
           </div>
+
+          {!isStandalonePage && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close package manager"
+              className="hidden lg:inline-flex p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4.5 h-4.5" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Success Toast Banner */}
       {successToast && (
-        <div className="bg-emerald-500 text-white px-4 sm:px-6 py-2.5 text-xs font-bold flex items-center gap-2 shrink-0 animate-in fade-in">
+        <div className="bg-emerald-600 text-white px-4 sm:px-5 py-2 text-xs font-semibold flex items-center gap-2 shrink-0 animate-in fade-in">
           <Check className="w-4 h-4 shrink-0" />
           <span>{successToast}</span>
         </div>
       )}
 
       {/* Scrollable Content Body */}
-      <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 min-w-0">
+      <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 min-w-0 bg-slate-50/40">
         
         {/* ========================================================================= */}
         {/* TAB 1: MENU PACKAGES                                                      */}
@@ -894,729 +897,667 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
         {activeTabMode === 'PACKAGES' && (
           <>
             {isFormOpen ? (
-              <form onSubmit={handleSavePackage} className="space-y-5 animate-in fade-in duration-200">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-neutral-100 gap-3">
-                  <div className="min-w-0">
-                    <h3 className="text-base font-extrabold text-neutral-900">
-                      {editingPackageId
-                        ? formPackageType === 'PUBLIC_EVENT'
-                          ? 'Edit Public Event Menu & Guarantee'
-                          : 'Edit Private Catering Package'
-                        : formPackageType === 'PUBLIC_EVENT'
-                        ? 'Create New Public Event Menu'
-                        : 'Create New Private Catering Package'}
+              <form onSubmit={handleSavePackage} className="space-y-4 animate-in fade-in duration-150">
+                {/* Compact Editor Action & Type Bar */}
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 shrink-0">
+                      {editingPackageId ? 'Edit Package' : 'New Package'}
                     </h3>
-                    <p className="text-xs text-neutral-500">
-                      {formPackageType === 'PUBLIC_EVENT'
-                        ? 'Configure your walk-up event menu, minimum sales guarantee, refundable deposit hold, and gross sales credit policy.'
-                        : 'Configure per-person pricing, descriptions, line items, add-ons, media menus & dietary tags.'}
-                    </p>
+                    <div className="inline-flex p-0.5 bg-slate-100 rounded-lg border border-slate-200 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => setFormPackageType('PRIVATE_CATERING')}
+                        className={`flex-1 sm:flex-none px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formPackageType === 'PRIVATE_CATERING'
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Private Catering
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFormPackageType('PUBLIC_EVENT')}
+                        className={`flex-1 sm:flex-none px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                          formPackageType === 'PUBLIC_EVENT'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Public Event Menu
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="flex items-center gap-2 w-full md:w-auto">
                     <button
                       type="button"
                       onClick={() => {
                         setIsCreatingNew(false);
                         setEditingPackageId(null);
                       }}
-                      className="flex-1 sm:flex-none px-3.5 py-2 text-xs font-bold text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer"
+                      className="flex-1 md:flex-none px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-xl text-xs font-black shadow-md transition-colors cursor-pointer"
+                      className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer ${
+                        formPackageType === 'PUBLIC_EVENT'
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                          : 'bg-indigo-600 hover:bg-indigo-700'
+                      }`}
                     >
                       <Save className="w-3.5 h-3.5" />
-                      <span>{formPackageType === 'PUBLIC_EVENT' ? 'Save Public Event Menu' : 'Save Package Preset'}</span>
+                      <span>{formPackageType === 'PUBLIC_EVENT' ? 'Save Public Event Menu' : 'Save Package'}</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Desktop 2-Column Responsive Editor Layout */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                  {/* LEFT COLUMN: Identity, Type, Description & Menu Line Items / Add-Ons */}
-                  <div className="xl:col-span-7 space-y-4 min-w-0">
+                {/* ROW 1: Core Details (Left 7) + Pricing / Guarantee (Right 5) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  <div className="lg:col-span-7 bg-white p-4 rounded-xl border border-slate-200 space-y-3 min-w-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                      <div className="sm:col-span-7">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                          Package Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={formName}
+                          onChange={(e) => setFormName(e.target.value)}
+                          placeholder={formPackageType === 'PUBLIC_EVENT' ? 'e.g. Festival Walk-Up Menu' : 'e.g. Signature Street Taco Feast'}
+                          className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
 
-                {/* Package Menu Type Toggle */}
-                <div className={`grid grid-cols-1 sm:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-3`}>
-                  <button
-                    type="button"
-                    onClick={() => setFormPackageType('PRIVATE_CATERING')}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                      formPackageType === 'PRIVATE_CATERING'
-                        ? 'border-amber-500 bg-amber-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-neutral-50 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black uppercase tracking-wider text-amber-900">
-                        Private Catering Package
-                      </span>
-                      {formPackageType === 'PRIVATE_CATERING' && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 text-[10px] font-black">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-neutral-600 mt-1">
-                      Host pays per guest (weddings, corporate lunches, private parties). Includes tiered volume pricing &amp; upsells.
-                    </p>
-                  </button>
+                      <div className="sm:col-span-5 relative">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                          Category
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={categorySearch}
+                            onChange={(e) => {
+                              setCategorySearch(e.target.value);
+                              setFormCategory(e.target.value);
+                              setIsCategoryOpen(true);
+                            }}
+                            onFocus={() => setIsCategoryOpen(true)}
+                            placeholder="Select or type..."
+                            className="w-full text-xs px-3 py-2 pr-7 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-800 focus:bg-white focus:border-indigo-500 focus:outline-none"
+                          />
+                          <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-2.5 text-slate-400 pointer-events-none" />
+                        </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setFormPackageType('PUBLIC_EVENT')}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                      formPackageType === 'PUBLIC_EVENT'
-                        ? 'border-emerald-500 bg-emerald-50/70 shadow-xs'
-                        : 'border-neutral-200 bg-neutral-50 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black uppercase tracking-wider text-emerald-900">
-                        Public Event Menu (Walk-Up / Minimum Guarantee)
-                      </span>
-                      {formPackageType === 'PUBLIC_EVENT' && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-neutral-950 text-[10px] font-black">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-neutral-600 mt-1">
-                      Festivals, office pop-ups &amp; community events. Use when applying free ($0) or proposing a refundable Minimum Sales Guarantee deposit hold.
-                    </p>
-                  </button>
-                </div>
-
-                {/* Core Info Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-2xs font-extrabold uppercase tracking-wider text-neutral-600 mb-1">
-                      Package Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formName}
-                      onChange={(e) => setFormName(e.target.value)}
-                      placeholder="e.g. Signature Street Taco Feast"
-                      className="w-full text-xs p-3 bg-neutral-50 border border-neutral-200 rounded-xl font-bold focus:bg-white focus:ring-2 focus:ring-amber-400 outline-hidden"
-                    />
-                  </div>
-
-                  {/* Category Combobox Tag Input */}
-                  <div className="relative">
-                    <label className="block text-2xs font-extrabold uppercase tracking-wider text-neutral-600 mb-1">
-                      Category Tag (Searchable Combobox)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={categorySearch}
-                        onChange={(e) => {
-                          setCategorySearch(e.target.value);
-                          setFormCategory(e.target.value);
-                          setIsCategoryOpen(true);
-                        }}
-                        onFocus={() => setIsCategoryOpen(true)}
-                        placeholder="Type or select category..."
-                        className="w-full text-xs p-3 pr-8 bg-neutral-50 border border-neutral-200 rounded-xl font-semibold focus:bg-white focus:ring-2 focus:ring-amber-400 outline-hidden"
-                      />
-                      <ChevronDown className="w-4 h-4 absolute right-2.5 top-3.5 text-neutral-400 pointer-events-none" />
-                    </div>
-
-                    {isCategoryOpen && (
-                      <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-neutral-200 rounded-xl shadow-xl z-20 max-h-48 overflow-y-auto divide-y divide-neutral-100">
-                        {filteredCategories.length > 0 ? (
-                          filteredCategories.map(cat => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => {
-                                setFormCategory(cat);
-                                setCategorySearch(cat);
-                                setIsCategoryOpen(false);
-                              }}
-                              className={`w-full text-left px-3 py-2 text-xs font-semibold hover:bg-amber-50 flex items-center justify-between ${
-                                formCategory === cat ? 'bg-amber-100/50 text-amber-900 font-bold' : 'text-neutral-700'
-                              }`}
-                            >
-                              <span>{cat}</span>
-                              {formCategory === cat && <Check className="w-3.5 h-3.5 text-amber-600" />}
-                            </button>
-                          ))
-                        ) : (
-                          <div className="p-3 text-xs text-neutral-500">
-                            Press Enter to create custom category <strong>"{categorySearch}"</strong>
+                        {isCategoryOpen && (
+                          <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-20 max-h-44 overflow-y-auto divide-y divide-slate-100">
+                            {filteredCategories.length > 0 ? (
+                              filteredCategories.map(cat => (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormCategory(cat);
+                                    setCategorySearch(cat);
+                                    setIsCategoryOpen(false);
+                                  }}
+                                  className={`w-full text-left px-3 py-1.5 text-xs font-medium hover:bg-indigo-50 flex items-center justify-between cursor-pointer ${
+                                    formCategory === cat ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700'
+                                  }`}
+                                >
+                                  <span>{cat}</span>
+                                  {formCategory === cat && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                                </button>
+                              ))
+                            ) : (
+                              <div className="p-2.5 text-xs text-slate-500">
+                                Use custom category <strong>"{categorySearch}"</strong>
+                              </div>
+                            )}
                           </div>
                         )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                        Description
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formDesc}
+                        onChange={(e) => setFormDesc(e.target.value)}
+                        placeholder="Describe what is included, serving style, and setup..."
+                        className="w-full text-xs px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:border-indigo-500 focus:outline-none resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Right 5: Financials & Throughput Metrics */}
+                  <div className="lg:col-span-5 min-w-0">
+                    {formPackageType === 'PUBLIC_EVENT' ? (
+                      <div className="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-emerald-900">
+                            Minimum Guarantee &amp; Deposit Hold
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => setFormDepositHold(formMinGuarantee)}
+                            className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[10px] font-semibold cursor-pointer"
+                          >
+                            Hold = 100%
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-800 mb-1">
+                              Min. Guarantee ($)
+                            </label>
+                            <div className="relative">
+                              <DollarSign className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={0}
+                                step="50"
+                                value={formMinGuarantee}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  const prevEqual = String(formDepositHold) === String(formMinGuarantee);
+                                  setFormMinGuarantee(nextVal);
+                                  if (prevEqual) setFormDepositHold(nextVal);
+                                }}
+                                placeholder="1500"
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-white border border-emerald-300 rounded-lg font-bold text-emerald-950 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-800 mb-1">
+                              Deposit Hold ($)
+                            </label>
+                            <div className="relative">
+                              <DollarSign className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={0}
+                                step="50"
+                                value={formDepositHold}
+                                onChange={(e) => setFormDepositHold(e.target.value)}
+                                placeholder="1500"
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-white border border-emerald-300 rounded-lg font-bold text-emerald-950 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Avg. Walk-Up ($)
+                            </label>
+                            <div className="relative">
+                              <DollarSign className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.5"
+                                value={formBasePrice}
+                                onChange={(e) => setFormBasePrice(e.target.value)}
+                                placeholder="15.00"
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Guests / Hour
+                            </label>
+                            <div className="relative">
+                              <Clock className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={1}
+                                value={formServingRate}
+                                onChange={(e) => setFormServingRate(Number(e.target.value) || 60)}
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-800 mb-1">
+                            Gross Sales Refund Policy
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={formGuaranteePolicy}
+                            onChange={(e) => setFormGuaranteePolicy(e.target.value)}
+                            className="w-full text-[11px] p-2 bg-white border border-emerald-200 rounded-lg text-slate-700 focus:border-emerald-500 focus:outline-none resize-none"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
+                        <h4 className="text-xs font-bold text-slate-800">Pricing &amp; Capacity</h4>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Price / Guest ($)
+                            </label>
+                            <div className="relative">
+                              <DollarSign className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                required
+                                value={formBasePrice !== undefined && formBasePrice !== null ? String(formBasePrice) : ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                                    setFormBasePrice(val);
+                                    const parsed = parseFloat(val);
+                                    if (!isNaN(parsed) && formLineItems.length === 1) {
+                                      setFormLineItems([
+                                        {
+                                          ...formLineItems[0],
+                                          price: parsed,
+                                          unitPrice: parsed,
+                                        },
+                                      ]);
+                                    }
+                                  }
+                                }}
+                                onBlur={() => {
+                                  if (formBasePrice === '' || isNaN(Number(formBasePrice))) {
+                                    setFormBasePrice(0);
+                                    setFormLineItems(prev => syncLineItemsWithBasePrice(0, prev));
+                                  } else {
+                                    const numericPrice = Number(formBasePrice);
+                                    setFormBasePrice(numericPrice);
+                                    setFormLineItems(prev => syncLineItemsWithBasePrice(numericPrice, prev));
+                                  }
+                                }}
+                                placeholder="0.00"
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-lg font-bold text-slate-900 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Min. Guests
+                            </label>
+                            <div className="relative">
+                              <Users className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={1}
+                                value={formMinHeadcount}
+                                onChange={(e) => setFormMinHeadcount(Number(e.target.value) || 1)}
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-lg font-semibold text-slate-900 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Guests / Hour
+                            </label>
+                            <div className="relative">
+                              <Clock className="w-3 h-3 absolute left-2 top-2.5 text-slate-400 pointer-events-none" />
+                              <input
+                                type="number"
+                                min={1}
+                                value={formServingRate}
+                                onChange={(e) => setFormServingRate(Number(e.target.value) || 60)}
+                                className="w-full text-xs pl-6 pr-2 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-lg font-semibold text-slate-900 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                              Deposit (%)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={formDepositPct}
+                              onChange={(e) => setFormDepositPct(Number(e.target.value) || 0)}
+                              className="w-full text-xs px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-lg font-semibold text-slate-900 focus:outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* Description */}
-                <div>
-                  <label className="block text-2xs font-extrabold uppercase tracking-wider text-neutral-600 mb-1">
-                    Itemized Menu Description & Experience
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={formDesc}
-                    onChange={(e) => setFormDesc(e.target.value)}
-                    placeholder="Describe the catering experience, hot entree selections, serving style, and setup..."
-                    className="w-full text-xs p-3 bg-neutral-50 border border-neutral-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-amber-400 outline-hidden resize-none"
-                  />
-                </div>
-
-                {/* Financials & Throughput Metrics (Right Column on Desktop) */}
-                </div>
-                <div className="xl:col-span-5 space-y-4 min-w-0">
-                {formPackageType === 'PUBLIC_EVENT' ? (
-                  <div className="space-y-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200/80">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-black uppercase tracking-wider text-emerald-950">
-                          Public Event Minimum Sales Guarantee &amp; Deposit Hold Preset
-                        </h4>
-                        <p className="text-[11px] text-emerald-800">
-                          When responding to a Public Event RFP, you can either <strong>Apply to Attend ($0 Free)</strong> with this menu or propose this <strong>Minimum Sales Guarantee</strong> deposit hold.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setFormDepositHold(formMinGuarantee)}
-                        className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[10px] font-bold cursor-pointer"
-                      >
-                        Set Hold = 100% of Guarantee
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div>
-                        <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
-                          Min. Sales Guarantee ($)
-                        </label>
-                        <div className="relative">
-                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                          <input
-                            type="number"
-                            min={0}
-                            step="50"
-                            value={formMinGuarantee}
-                            onChange={(e) => {
-                              const nextVal = e.target.value;
-                              const prevEqual = String(formDepositHold) === String(formMinGuarantee);
-                              setFormMinGuarantee(nextVal);
-                              if (prevEqual) setFormDepositHold(nextVal);
-                            }}
-                            placeholder="1500"
-                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-emerald-300 rounded-lg font-black text-emerald-950 focus:ring-2 focus:ring-emerald-500 outline-hidden"
-                          />
+                {/* ROW 2: Menu Items & Add-Ons (Left 7) + Tiered Pricing, Dietary & Media (Right 5) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  <div className="lg:col-span-7 space-y-4 min-w-0">
+                    {/* Included Menu Items / Walk-Up Dishes */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <Utensils className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>
+                              {formPackageType === 'PUBLIC_EVENT'
+                                ? 'Walk-Up Menu Items & Window Prices'
+                                : 'Included Menu Items & Courses'}
+                            </span>
+                          </h4>
+                          <p className="text-[11px] text-slate-500">
+                            {formPackageType === 'PUBLIC_EVENT'
+                              ? 'Dishes and walk-up window prices shown to the event organizer.'
+                              : 'Itemized courses included in this catering package.'}
+                          </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={handleAddLineItem}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Item</span>
+                        </button>
                       </div>
 
-                      <div>
-                        <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
-                          Deposit Hold Collected ($)
-                        </label>
-                        <div className="relative">
-                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                          <input
-                            type="number"
-                            min={0}
-                            step="50"
-                            value={formDepositHold}
-                            onChange={(e) => setFormDepositHold(e.target.value)}
-                            placeholder="1500"
-                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-emerald-300 rounded-lg font-black text-emerald-950 focus:ring-2 focus:ring-emerald-500 outline-hidden"
-                          />
-                        </div>
+                      <div className="space-y-2">
+                        {formLineItems.map((item, idx) => (
+                          <div key={idx} className="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1.5">
+                            <div className="grid grid-cols-12 items-center gap-2">
+                              <select
+                                value={item.category || 'entree'}
+                                onChange={(e) => handleUpdateLineItem(idx, 'category', e.target.value)}
+                                className="col-span-5 sm:col-span-3 px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-semibold text-slate-700"
+                              >
+                                <option value="entree">Entree</option>
+                                <option value="side">Side</option>
+                                <option value="drink">Drink</option>
+                                <option value="dessert">Dessert</option>
+                                <option value="service">Service</option>
+                              </select>
+
+                              <div className="col-span-5 sm:col-span-2 relative sm:order-3">
+                                <DollarSign className="w-3 h-3 absolute left-1.5 top-2 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={item.price !== undefined && item.price !== null ? String(item.price) : ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                                      handleUpdateLineItem(idx, 'price', val);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    const parsed = parseFloat(e.target.value);
+                                    handleUpdateLineItem(idx, 'price', isNaN(parsed) ? 0 : parsed);
+                                  }}
+                                  placeholder="0.00"
+                                  className="w-full pl-5 pr-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="col-span-2 sm:col-span-1 flex justify-end sm:order-4">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveLineItem(idx)}
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer"
+                                  aria-label="Remove line item"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={item.title}
+                                onChange={(e) => handleUpdateLineItem(idx, 'title', e.target.value)}
+                                placeholder="Item Title (e.g. Grilled Chicken Sandwich)"
+                                className="col-span-12 sm:col-span-6 sm:order-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none min-w-0"
+                              />
+                            </div>
+
+                            <input
+                              type="text"
+                              value={item.description || ''}
+                              onChange={(e) => handleUpdateLineItem(idx, 'description', e.target.value)}
+                              placeholder="Optional description or dietary note..."
+                              className="w-full px-2.5 py-1 bg-white border border-slate-200/80 rounded-lg text-[11px] text-slate-600 focus:border-indigo-500 focus:outline-none"
+                            />
+                          </div>
+                        ))}
                       </div>
-
-                      <div>
-                        <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                          Avg. Walk-Up Price ($)
-                        </label>
-                        <div className="relative">
-                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.5"
-                            value={formBasePrice}
-                            onChange={(e) => setFormBasePrice(e.target.value)}
-                            placeholder="15.00"
-                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-emerald-400 outline-hidden"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                          Throughput (Guests/Hr)
-                        </label>
-                        <div className="relative">
-                          <Clock className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                          <input
-                            type="number"
-                            min={1}
-                            value={formServingRate}
-                            onChange={(e) => setFormServingRate(Number(e.target.value) || 60)}
-                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-emerald-400 outline-hidden"
-                          />
-                        </div>
-                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
-                        Deposit Hold &amp; Gross Sales Refund Terms (Shown to Host)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={formGuaranteePolicy}
-                        onChange={(e) => setFormGuaranteePolicy(e.target.value)}
-                        className="w-full text-xs p-2.5 bg-white border border-emerald-200 rounded-xl text-neutral-800 focus:ring-2 focus:ring-emerald-400 outline-hidden resize-none"
-                      />
-                      <p className="text-[10px] text-emerald-800 mt-1 font-semibold">
-                        Note: Gross walk-up food &amp; beverage sales are refunded against the deposit hold up to the minimum guarantee amount collected — excluding sales tax, tips, and merchant fees.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                <div className="grid grid-cols-2 gap-3 bg-amber-50/50 p-4 rounded-2xl border border-amber-200/60">
-                  <div>
-                    <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                      Base Price / Head ($)
-                    </label>
-                    <div className="relative">
-                      <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        required
-                        value={formBasePrice !== undefined && formBasePrice !== null ? String(formBasePrice) : ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                            setFormBasePrice(val);
-                            const parsed = parseFloat(val);
-                            if (!isNaN(parsed) && formLineItems.length === 1) {
-                              setFormLineItems([
-                                {
-                                  ...formLineItems[0],
-                                  price: parsed,
-                                  unitPrice: parsed,
-                                },
-                              ]);
-                            }
-                          }
-                        }}
-                        onBlur={() => {
-                          if (formBasePrice === '' || isNaN(Number(formBasePrice))) {
-                            setFormBasePrice(0);
-                            setFormLineItems(prev => syncLineItemsWithBasePrice(0, prev));
-                          } else {
-                            const numericPrice = Number(formBasePrice);
-                            setFormBasePrice(numericPrice);
-                            setFormLineItems(prev => syncLineItemsWithBasePrice(numericPrice, prev));
-                          }
-                        }}
-                        placeholder="0.00"
-                        className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-amber-400 outline-hidden"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                      Min. Headcount
-                    </label>
-                    <div className="relative">
-                      <Users className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                      <input
-                        type="number"
-                        min={1}
-                        value={formMinHeadcount}
-                        onChange={(e) => setFormMinHeadcount(Number(e.target.value) || 1)}
-                        className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-amber-400 outline-hidden"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                      Throughput Speed (Guests/Hr)
-                    </label>
-                    <div className="relative">
-                      <Clock className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
-                      <input
-                        type="number"
-                        min={1}
-                        value={formServingRate}
-                        onChange={(e) => setFormServingRate(Number(e.target.value) || 60)}
-                        className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-amber-400 outline-hidden"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
-                      Deposit Required (%)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={formDepositPct}
-                      onChange={(e) => setFormDepositPct(Number(e.target.value) || 0)}
-                      className="w-full text-xs px-3 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-amber-400 outline-hidden"
+                    {/* Optional Add-on Upgrades */}
+                    <PackageAddonEditor 
+                      addons={formAddOns} 
+                      onChange={setFormAddOns} 
                     />
                   </div>
-                </div>
-                )}
 
-                {/* Optional Add-on Items Section via PackageAddonEditor Sub-component */}
-                <PackageAddonEditor 
-                  addons={formAddOns} 
-                  onChange={setFormAddOns} 
-                />
-
-                {/* Media Attachments Section */}
-                <div className="space-y-3 bg-neutral-50 p-4 rounded-2xl border border-neutral-200">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-800 flex items-center gap-1.5">
-                        <FileText className="w-4 h-4 text-amber-500" />
-                        <span>Media Attachments & Formal PDF Menus</span>
-                      </h4>
-                      <p className="text-2xs text-neutral-500">Attach high-res photos or formal PDF menu links directly to this package preset.</p>
-                    </div>
-
-                    <label className="cursor-pointer px-3 py-1 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-lg text-2xs font-bold transition-colors inline-flex items-center gap-1">
-                      <ImageIcon className="w-3 h-3 text-amber-400" />
-                      <span>Upload Local File</span>
-                      <input
-                        type="file"
-                        accept="image/*,application/pdf"
-                        onChange={handleDirectFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-xl border border-neutral-200 items-center">
-                    <div className="sm:col-span-3">
-                      <select
-                        value={newMediaType}
-                        onChange={(e) => setNewMediaType(e.target.value as any)}
-                        className="w-full text-xs font-bold p-1.5 border border-neutral-300 rounded-lg"
-                      >
-                        <option value="IMAGE">📷 High-Res Photo</option>
-                        <option value="PDF_MENU">📄 Formal PDF Menu</option>
-                      </select>
-                    </div>
-                    <div className="sm:col-span-4">
-                      <input
-                        type="text"
-                        value={newMediaFileName}
-                        onChange={(e) => setNewMediaFileName(e.target.value)}
-                        placeholder="Display File Label"
-                        className="w-full text-xs p-1.5 border border-neutral-300 rounded-lg"
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <input
-                        type="url"
-                        value={newMediaUrl}
-                        onChange={(e) => setNewMediaUrl(e.target.value)}
-                        placeholder="Asset URL (https://...)"
-                        className="w-full text-xs p-1.5 border border-neutral-300 rounded-lg"
-                      />
-                    </div>
-                    <div className="sm:col-span-1">
-                      <button
-                        type="button"
-                        onClick={handleAddMedia}
-                        className="w-full p-1.5 bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black rounded-lg text-xs cursor-pointer"
-                      >
-                        Add
-                      </button>
-                    </div>
-                  </div>
-
-                  {formMediaAttachments.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {formMediaAttachments.map((m, idx) => (
-                        <div key={m.id || idx} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-200 text-2xs font-bold">
-                          {m.type === 'PDF_MENU' ? <FileText className="w-3.5 h-3.5 text-rose-500" /> : <ImageIcon className="w-3.5 h-3.5 text-amber-500" />}
-                          <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-neutral-800 hover:underline max-w-[150px] truncate">
-                            {m.fileName}
-                          </a>
-                          <button type="button" onClick={() => handleRemoveMedia(idx)} className="text-neutral-400 hover:text-rose-600">
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Tiered Headcount Pricing Scaling (Private Catering Only) */}
-                {formPackageType !== 'PUBLIC_EVENT' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Tiered Volume Pricing (Price Scaling per Headcount)</span>
-                      </h4>
-                      <p className="text-2xs text-neutral-500">Automatically adjust rate when quoting larger corporate groups.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAddTier}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-lg text-2xs font-bold transition-colors"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Add Tier</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {formTieredPricing.map((tier, idx) => (
-                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 items-center gap-2 bg-neutral-50 p-2.5 rounded-xl border border-neutral-200 text-xs">
-                        <div className="col-span-2 sm:col-span-2 flex items-center justify-between">
-                          <span className="text-2xs font-bold text-neutral-500">Tier {idx + 1}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveTier(idx)}
-                            className="sm:hidden p-1 text-neutral-400 hover:text-rose-600 rounded-md transition-colors"
-                            aria-label="Remove tier"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <div className="sm:col-span-3 flex items-center gap-1">
-                          <span className="text-2xs text-neutral-500 shrink-0">Min:</span>
-                          <input
-                            type="number"
-                            min={1}
-                            value={tier.minHeadcount}
-                            onChange={(e) => handleUpdateTier(idx, 'minHeadcount', e.target.value)}
-                            className="w-full min-w-0 p-1.5 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-3 flex items-center gap-1">
-                          <span className="text-2xs text-neutral-500 shrink-0">Max:</span>
-                          <input
-                            type="number"
-                            min={tier.minHeadcount}
-                            value={tier.maxHeadcount || ''}
-                            placeholder="∞"
-                            onChange={(e) => handleUpdateTier(idx, 'maxHeadcount', e.target.value)}
-                            className="w-full min-w-0 p-1.5 bg-white border border-neutral-300 rounded-md text-xs font-semibold"
-                          />
-                        </div>
-
-                        <div className="col-span-2 sm:col-span-3 flex items-center gap-1">
-                          <span className="text-2xs text-neutral-500 shrink-0">$/Head:</span>
-                          <div className="relative flex-1 min-w-0">
-                            <DollarSign className="w-3 h-3 absolute left-1.5 top-2 text-neutral-400 pointer-events-none" />
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={tier.pricePerPerson !== undefined && tier.pricePerPerson !== null ? String(tier.pricePerPerson) : ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                                  handleUpdateTier(idx, 'pricePerPerson', val);
-                                }
-                              }}
-                              onBlur={(e) => {
-                                const parsed = parseFloat(e.target.value);
-                                handleUpdateTier(idx, 'pricePerPerson', isNaN(parsed) ? 0 : parsed);
-                              }}
-                              placeholder="0.00"
-                              className="w-full min-w-0 pl-5 pr-1.5 py-1.5 bg-white border border-neutral-300 rounded-md text-xs font-bold text-amber-600 focus:outline-none"
-                            />
+                  {/* RIGHT COLUMN: Tiered Volume Pricing, Dietary Flags & Media */}
+                  <div className="lg:col-span-5 space-y-4 min-w-0">
+                    {/* Tiered Volume Pricing (Private Catering Only) */}
+                    {formPackageType !== 'PUBLIC_EVENT' && (
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                              <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>Volume Pricing Tiers</span>
+                            </h4>
+                            <p className="text-[11px] text-slate-500">Auto-scale price for larger groups.</p>
                           </div>
-                        </div>
-
-                        <div className="hidden sm:flex sm:col-span-1 justify-end">
                           <button
                             type="button"
-                            onClick={() => handleRemoveTier(idx)}
-                            className="p-1 text-neutral-400 hover:text-rose-600 rounded-md transition-colors"
-                            aria-label="Remove tier"
+                            onClick={handleAddTier}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Plus className="w-3 h-3" />
+                            <span>Tier</span>
                           </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {formTieredPricing.map((tier, idx) => (
+                            <div key={idx} className="grid grid-cols-12 items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200/80 text-xs">
+                              <div className="col-span-4 flex items-center gap-1">
+                                <span className="text-[10px] font-semibold text-slate-400">Min</span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={tier.minHeadcount}
+                                  onChange={(e) => handleUpdateTier(idx, 'minHeadcount', e.target.value)}
+                                  className="w-full min-w-0 px-1.5 py-1 bg-white border border-slate-200 rounded text-xs font-semibold text-slate-800"
+                                />
+                              </div>
+
+                              <div className="col-span-4 flex items-center gap-1">
+                                <span className="text-[10px] font-semibold text-slate-400">Max</span>
+                                <input
+                                  type="number"
+                                  min={tier.minHeadcount}
+                                  value={tier.maxHeadcount || ''}
+                                  placeholder="∞"
+                                  onChange={(e) => handleUpdateTier(idx, 'maxHeadcount', e.target.value)}
+                                  className="w-full min-w-0 px-1.5 py-1 bg-white border border-slate-200 rounded text-xs font-semibold text-slate-800"
+                                />
+                              </div>
+
+                              <div className="col-span-3 relative">
+                                <DollarSign className="w-2.5 h-2.5 absolute left-1.5 top-2 text-slate-400 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={tier.pricePerPerson !== undefined && tier.pricePerPerson !== null ? String(tier.pricePerPerson) : ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                                      handleUpdateTier(idx, 'pricePerPerson', val);
+                                    }
+                                  }}
+                                  onBlur={(e) => {
+                                    const parsed = parseFloat(e.target.value);
+                                    handleUpdateTier(idx, 'pricePerPerson', isNaN(parsed) ? 0 : parsed);
+                                  }}
+                                  placeholder="0"
+                                  className="w-full min-w-0 pl-4 pr-1 py-1 bg-white border border-slate-200 rounded text-xs font-bold text-indigo-700"
+                                />
+                              </div>
+
+                              <div className="col-span-1 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveTier(idx)}
+                                  className="p-1 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                  aria-label="Remove tier"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-                )}
+                    )}
 
-                {/* Itemized Line Items Breakdown */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
-                        <Utensils className="w-3.5 h-3.5 text-amber-500" />
-                        <span>
-                          {formPackageType === 'PUBLIC_EVENT'
-                            ? 'Public Event Walk-Up Menu Items & Window Prices'
-                            : 'Included Line Items & Courses'}
-                        </span>
+                    {/* Dietary Tags Selector */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
+                      <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Dietary Accommodations</span>
                       </h4>
-                      <p className="text-2xs text-neutral-500">
-                        {formPackageType === 'PUBLIC_EVENT'
-                          ? 'Dishes and walk-up menu prices attendees can purchase on-site (shown to the event host).'
-                          : 'Itemized components that populate the client contract invoice.'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAddLineItem}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-lg text-2xs font-bold transition-colors"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Add Line Item</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2">
-                    {formLineItems.map((item, idx) => (
-                      <div key={idx} className="p-3 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-2">
-                        <div className="grid grid-cols-12 items-center gap-2">
-                          <select
-                            value={item.category || 'entree'}
-                            onChange={(e) => handleUpdateLineItem(idx, 'category', e.target.value)}
-                            className="col-span-5 sm:col-span-3 p-1.5 bg-white border border-neutral-300 rounded-lg text-2xs font-bold uppercase"
+                      <div className="flex flex-wrap gap-1.5">
+                        {DIETARY_OPTIONS.map(opt => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => toggleDietaryTag(opt)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border cursor-pointer ${
+                              formDietary.includes(opt)
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
                           >
-                            <option value="entree">Entree</option>
-                            <option value="side">Side</option>
-                            <option value="drink">Drink</option>
-                            <option value="dessert">Dessert</option>
-                            <option value="service">Service/Staff</option>
-                          </select>
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
 
-                          <div className="col-span-5 sm:col-span-2 relative sm:order-3">
-                            <DollarSign className="w-3 h-3 absolute left-1.5 top-2 text-neutral-400 pointer-events-none" />
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              value={item.price !== undefined && item.price !== null ? String(item.price) : ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                                  handleUpdateLineItem(idx, 'price', val);
-                                }
-                              }}
-                              onBlur={(e) => {
-                                const parsed = parseFloat(e.target.value);
-                                handleUpdateLineItem(idx, 'price', isNaN(parsed) ? 0 : parsed);
-                              }}
-                              placeholder="0.00"
-                              className="w-full pl-5 pr-2 py-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-bold focus:outline-none"
-                            />
-                          </div>
-
-                          <div className="col-span-2 sm:col-span-1 flex justify-end sm:order-4">
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveLineItem(idx)}
-                              className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg transition-colors"
-                              aria-label="Remove line item"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          <input
-                            type="text"
-                            value={item.title}
-                            onChange={(e) => handleUpdateLineItem(idx, 'title', e.target.value)}
-                            placeholder="Item Title (e.g., Crispy Katsu Bowl)"
-                            className="col-span-12 sm:col-span-6 sm:order-2 p-1.5 bg-white border border-neutral-300 rounded-lg text-xs font-bold min-w-0"
-                          />
-                        </div>
-
+                      <div className="flex items-center gap-1.5 pt-1">
                         <input
                           type="text"
-                          value={item.description || ''}
-                          onChange={(e) => handleUpdateLineItem(idx, 'description', e.target.value)}
-                          placeholder="Item detail notes (e.g., choice of meat, dipping sauces, dietary notes)..."
-                          className="w-full p-1.5 bg-white border border-neutral-200 rounded-lg text-2xs text-neutral-600"
+                          value={customDietaryInput}
+                          onChange={(e) => setCustomDietaryInput(e.target.value)}
+                          placeholder="Add custom tag..."
+                          className="flex-1 min-w-0 text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-indigo-500 focus:outline-none"
                         />
+                        <button
+                          type="button"
+                          onClick={handleAddCustomDietaryTag}
+                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-lg text-[11px] cursor-pointer shrink-0"
+                        >
+                          Add
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    </div>
 
-                {/* Dietary Tags Selector */}
-                <div className="space-y-3 bg-neutral-50 p-4 rounded-2xl border border-neutral-200">
-                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Dietary Accommodations Covered</span>
-                  </h4>
-                  <div className="flex flex-wrap gap-2">
-                    {DIETARY_OPTIONS.map(opt => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => toggleDietaryTag(opt)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
-                          formDietary.includes(opt)
-                            ? 'bg-amber-400 text-neutral-950 border-amber-400 shadow-2xs'
-                            : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
+                    {/* Media Attachments Section */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>Photos &amp; PDF Menus</span>
+                        </h4>
+                        <label className="cursor-pointer px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 shrink-0">
+                          <ImageIcon className="w-3 h-3" />
+                          <span>Upload</span>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={handleDirectFileUpload}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
 
-                  <div className="flex items-center gap-2 pt-2">
-                    <input
-                      type="text"
-                      value={customDietaryInput}
-                      onChange={(e) => setCustomDietaryInput(e.target.value)}
-                      placeholder="Add custom accommodation (e.g., Peanut-Free Sauce)..."
-                      className="flex-1 text-xs p-2 bg-white border border-neutral-200 rounded-xl"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddCustomDietaryTag}
-                      className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-amber-400 font-bold rounded-xl text-xs"
-                    >
-                      Add Tag
-                    </button>
+                      <div className="grid grid-cols-12 gap-1.5">
+                        <select
+                          value={newMediaType}
+                          onChange={(e) => setNewMediaType(e.target.value as any)}
+                          className="col-span-5 text-[11px] font-semibold px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg"
+                        >
+                          <option value="IMAGE">Photo</option>
+                          <option value="PDF_MENU">PDF Menu</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={newMediaFileName}
+                          onChange={(e) => setNewMediaFileName(e.target.value)}
+                          placeholder="Label"
+                          className="col-span-7 text-xs px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg"
+                        />
+                        <input
+                          type="url"
+                          value={newMediaUrl}
+                          onChange={(e) => setNewMediaUrl(e.target.value)}
+                          placeholder="Paste image or PDF URL (https://...)"
+                          className="col-span-9 text-xs px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddMedia}
+                          className="col-span-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-[11px] cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+
+                      {formMediaAttachments.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {formMediaAttachments.map((m, idx) => (
+                            <div key={m.id || idx} className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-medium">
+                              {m.type === 'PDF_MENU' ? <FileText className="w-3 h-3 text-rose-500" /> : <ImageIcon className="w-3 h-3 text-indigo-500" />}
+                              <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-slate-700 hover:underline max-w-[130px] truncate">
+                                {m.fileName}
+                              </a>
+                              <button type="button" onClick={() => handleRemoveMedia(idx)} className="text-slate-400 hover:text-rose-600 cursor-pointer">
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                </div>
                 </div>
               </form>
             ) : (
               /* Package Cards List */
               <div className="space-y-4">
                 {/* Filter Bar & Create Actions Toolbar */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
-                  <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-neutral-100 rounded-xl border border-neutral-200 gap-1 w-full sm:w-auto">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                  <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-white rounded-xl border border-slate-200 gap-0.5 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('ALL')}
-                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'ALL'
-                          ? 'bg-neutral-900 text-white shadow-2xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-slate-900 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       All ({packages.length})
@@ -1624,10 +1565,10 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('PRIVATE_CATERING')}
-                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'PRIVATE_CATERING'
-                          ? 'bg-amber-400 text-neutral-950 shadow-2xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-indigo-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       <span className="sm:hidden">Catering ({packages.filter(p => p.packageType !== 'PUBLIC_EVENT').length})</span>
@@ -1636,10 +1577,10 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     <button
                       type="button"
                       onClick={() => setPackageTypeFilter('PUBLIC_EVENT')}
-                      className={`px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer truncate ${
+                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate ${
                         packageTypeFilter === 'PUBLIC_EVENT'
-                          ? 'bg-emerald-500 text-neutral-950 shadow-2xs'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       <span className="sm:hidden">Public ({packages.filter(p => p.packageType === 'PUBLIC_EVENT').length})</span>
@@ -1651,7 +1592,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     <button
                       type="button"
                       onClick={() => handleStartCreate('PRIVATE_CATERING')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>Catering Package</span>
@@ -1659,7 +1600,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     <button
                       type="button"
                       onClick={() => handleStartCreate('PUBLIC_EVENT')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>Public Event Menu</span>
@@ -1674,37 +1615,37 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     return true;
                   });
                   if (loading) {
-                    return <div className="p-12 text-center text-neutral-400 text-xs">Loading menu packages...</div>;
+                    return <div className="p-10 text-center text-slate-400 text-xs">Loading menu packages...</div>;
                   }
                   if (visiblePackages.length === 0) {
                     return (
-                      <div className="text-center py-12 px-4 bg-neutral-50 border border-dashed border-neutral-200 rounded-2xl space-y-3">
-                        <Package className="w-10 h-10 text-neutral-300 mx-auto" />
-                        <h3 className="text-sm font-bold text-neutral-700">
+                      <div className="text-center py-10 px-4 bg-white border border-dashed border-slate-200 rounded-2xl space-y-3">
+                        <Package className="w-9 h-9 text-slate-300 mx-auto" />
+                        <h3 className="text-sm font-bold text-slate-800">
                           {packageTypeFilter === 'PUBLIC_EVENT'
-                            ? 'No Public Event Menus Defined Yet'
-                            : 'No Catering Packages Defined Yet'}
+                            ? 'No Public Event Menus Yet'
+                            : 'No Catering Packages Yet'}
                         </h3>
-                        <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                        <p className="text-xs text-slate-500 max-w-md mx-auto">
                           {packageTypeFilter === 'PUBLIC_EVENT'
-                            ? 'Create a Public Event walk-up menu with an optional Minimum Sales Guarantee & refundable deposit hold so you can reply to public festivals, pop-ups, and community events in 1 click.'
-                            : 'Create standardized catering menu packages with custom per-head pricing, multi-course dishes, and upgrade add-ons to bid on incoming RFPs in 1 click.'}
+                            ? 'Create a Public Event walk-up menu with an optional Minimum Sales Guarantee & refundable deposit hold to reply to public festivals and pop-ups in 1 click.'
+                            : 'Create standardized catering menu packages with per-guest pricing, courses, and upgrade add-ons to bid on RFPs in 1 click.'}
                         </p>
                         <div className="flex items-center justify-center gap-2 flex-wrap">
                           {packageTypeFilter !== 'PUBLIC_EVENT' && (
                             <button
                               type="button"
                               onClick={() => handleStartCreate('PRIVATE_CATERING')}
-                              className="px-4 py-2 bg-neutral-900 text-amber-400 rounded-xl text-xs font-bold hover:bg-neutral-800 transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              <span>Create Private Catering Package</span>
+                              <span>Create Catering Package</span>
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => handleStartCreate('PUBLIC_EVENT')}
-                            className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Create Public Event Menu</span>
@@ -1714,7 +1655,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     );
                   }
                   return (
-                    <div className={`grid grid-cols-1 md:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-4`}>
+                    <div className={`grid grid-cols-1 md:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-3.5`}>
                       {visiblePackages.map(pkg => {
                         const isPublicPkg = pkg.packageType === 'PUBLIC_EVENT';
                         const minGuar = Number(pkg.minimumGuaranteeAmount) || 0;
@@ -1722,80 +1663,80 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                         return (
                       <div 
                         key={pkg.id}
-                        className={`bg-neutral-50 hover:bg-white border rounded-2xl p-4 sm:p-4.5 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-w-0 ${
+                        className={`bg-white border rounded-xl p-4 flex flex-col justify-between gap-3 transition-all hover:shadow-sm min-w-0 ${
                           isPublicPkg
                             ? 'border-emerald-200 hover:border-emerald-400'
-                            : 'border-neutral-200 hover:border-neutral-300'
+                            : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
-                        <div className="space-y-3 min-w-0">
+                        <div className="space-y-2.5 min-w-0">
                         <div className="flex items-start justify-between gap-3">
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`text-3xs font-black px-2 py-0.5 rounded-md uppercase ${
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                                   isPublicPkg
-                                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                                 }`}
                               >
                                 {isPublicPkg ? 'Public Event Menu' : 'Private Catering'}
                               </span>
-                              <span className="text-3xs font-extrabold px-2 py-0.5 rounded-md bg-neutral-200 text-neutral-700 uppercase">
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
                                 {pkg.category || 'Standard'}
                               </span>
                               {!isPublicPkg && pkg.minimumHeadcount && (
-                                <span className="text-3xs font-bold text-neutral-400">
-                                  Min: {pkg.minimumHeadcount} guests
+                                <span className="text-[10px] font-medium text-slate-400">
+                                  Min {pkg.minimumHeadcount} guests
                                 </span>
                               )}
                             </div>
-                            <h4 className="text-sm font-black text-neutral-900 mt-1">{pkg.packageName}</h4>
+                            <h4 className="text-sm font-bold text-slate-900 mt-1.5 truncate">{pkg.packageName}</h4>
                           </div>
 
                           <div className="text-right shrink-0">
                             {isPublicPkg ? (
                               <>
-                                <span className="text-base font-black text-emerald-700 font-mono">
+                                <span className="text-base font-extrabold text-emerald-700 font-mono">
                                   ${minGuar.toLocaleString()}
                                 </span>
-                                <span className="block text-3xs font-bold text-emerald-700/80">
-                                  Min. Guarantee (Hold: ${depHold.toLocaleString()})
+                                <span className="block text-[10px] font-semibold text-emerald-700/80">
+                                  Min. Guarantee · Hold ${depHold.toLocaleString()}
                                 </span>
                               </>
                             ) : (
                               <>
-                                <span className="text-base font-black text-amber-600 font-mono">
+                                <span className="text-base font-extrabold text-indigo-600 font-mono">
                                   ${pkg.basePricePerPerson.toFixed(2)}
                                 </span>
-                                <span className="block text-3xs font-bold text-neutral-400">/ person</span>
+                                <span className="block text-[10px] font-medium text-slate-400">/ guest</span>
                               </>
                             )}
                           </div>
                         </div>
 
-                        <p className="text-xs text-neutral-600 line-clamp-2">{pkg.description}</p>
+                        <p className="text-xs text-slate-500 line-clamp-2">{pkg.description}</p>
 
                         {isPublicPkg && (
-                          <div className="px-2.5 py-1.5 bg-emerald-50/80 border border-emerald-200/80 rounded-xl text-[10px] text-emerald-900 font-medium leading-snug">
+                          <div className="px-2.5 py-1.5 bg-emerald-50/70 border border-emerald-200/80 rounded-lg text-[10px] text-emerald-900 font-medium leading-snug">
                             <strong>Guarantee Rule:</strong> Deposit hold refunded via gross walk-up sales up to ${minGuar.toLocaleString()} (excludes tax, tips &amp; merchant fees), or use for $0 Apply to Attend.
                           </div>
                         )}
 
                         {/* Line items preview */}
                         {pkg.lineItems && pkg.lineItems.length > 0 && (
-                          <div className="p-2.5 bg-white rounded-xl border border-neutral-200/80 space-y-1">
-                            <span className="text-3xs font-extrabold uppercase text-neutral-400 block mb-1">
-                              {isPublicPkg ? `Walk-Up Menu Items (${pkg.lineItems.length}):` : `Included Courses (${pkg.lineItems.length}):`}
+                          <div className="p-2.5 bg-slate-50/80 rounded-lg border border-slate-200/70 space-y-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 block">
+                              {isPublicPkg ? `Walk-Up Menu (${pkg.lineItems.length})` : `Included Courses (${pkg.lineItems.length})`}
                             </span>
                             {pkg.lineItems.slice(0, 3).map((item, idx) => (
-                              <div key={idx} className="flex items-center justify-between text-2xs text-neutral-700">
-                                <span className="font-semibold truncate mr-2">• {item.title}</span>
-                                <span className="text-neutral-400 font-mono">${Number(item.price || 0).toFixed(2)}</span>
+                              <div key={idx} className="flex items-center justify-between text-[11px] text-slate-700">
+                                <span className="font-medium truncate mr-2">• {item.title}</span>
+                                <span className="text-slate-500 font-mono shrink-0">${Number(item.price || 0).toFixed(2)}</span>
                               </div>
                             ))}
                             {pkg.lineItems.length > 3 && (
-                              <span className="text-3xs text-amber-600 font-bold block pt-0.5">
+                              <span className="text-[10px] text-indigo-600 font-semibold block pt-0.5">
                                 + {pkg.lineItems.length - 3} more items
                               </span>
                             )}
@@ -1804,11 +1745,11 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
 
                         </div>
 
-                        <div className="flex items-center justify-between pt-2.5 border-t border-neutral-200/60 flex-wrap gap-2">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 flex-wrap gap-2">
+                          <div className="flex items-center gap-1 flex-wrap">
                             <button
                               onClick={() => handleStartEdit(pkg)}
-                              className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1"
+                              className="px-2 py-1 text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
                               title="Edit Package"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
@@ -1816,7 +1757,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                             </button>
                             <button
                               onClick={() => handleDuplicatePackage(pkg.id)}
-                              className="p-1.5 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/60 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1"
+                              className="px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
                               title="Duplicate Package in this truck"
                             >
                               <Copy className="w-3.5 h-3.5" />
@@ -1827,26 +1768,26 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                                 <button
                                   type="button"
                                   onClick={() => setCloningPackageId(cloningPackageId === pkg.id ? null : pkg.id)}
-                                  className="p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded-lg transition-colors text-xs font-bold flex items-center gap-1"
+                                  className="px-2 py-1 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded-lg transition-colors text-xs font-semibold flex items-center gap-1 cursor-pointer"
                                   title="Clone package to another food truck you manage"
                                 >
                                   <Share2 className="w-3.5 h-3.5" />
-                                  <span>Clone to Truck</span>
+                                  <span>Clone</span>
                                 </button>
                                 {cloningPackageId === pkg.id && (
-                                  <div className="absolute left-0 bottom-full mb-1.5 z-30 w-56 bg-neutral-900 text-white rounded-xl p-2 shadow-xl border border-neutral-700 space-y-1">
-                                    <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-400 border-b border-neutral-800">
-                                      Clone to which truck?
+                                  <div className="absolute left-0 bottom-full mb-1.5 z-30 w-52 bg-slate-900 text-white rounded-xl p-2 shadow-xl border border-slate-700 space-y-1">
+                                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300 border-b border-slate-800">
+                                      Clone to truck
                                     </div>
                                     {otherTrucks.map(t => (
                                       <button
                                         key={t.id}
                                         type="button"
                                         onClick={() => handleClonePackageToTruck(pkg, t.id)}
-                                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-neutral-800 flex items-center justify-between gap-2 transition-colors"
+                                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                                       >
                                         <span className="truncate">{t.name}</span>
-                                        <span className="text-[10px] text-neutral-400 shrink-0">Clone →</span>
+                                        <span className="text-[10px] text-slate-400 shrink-0">→</span>
                                       </button>
                                     ))}
                                   </div>
@@ -1855,7 +1796,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                             )}
                             <button
                               onClick={() => handleDeletePackage(pkg.id, pkg.packageName)}
-                              className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                               title="Delete Package"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1865,7 +1806,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                           {onSelectPackageForBid && (
                             <button
                               onClick={() => onSelectPackageForBid(pkg)}
-                              className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-xl text-2xs font-black shadow-xs inline-flex items-center gap-1"
+                              className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold shadow-2xs inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Check className="w-3 h-3" />
                               <span>Use in Proposal</span>
@@ -1887,45 +1828,45 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
         {/* TAB 2: TRUCK UPGRADE EXTRAS PRESETS                                       */}
         {/* ========================================================================= */}
         {activeTabMode === 'EXTRAS_PRESETS' && (
-          <div className="space-y-6 animate-in fade-in">
-            <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4.5">
+          <div className="space-y-4 animate-in fade-in">
+            <div className="bg-indigo-50/60 border border-indigo-200/80 rounded-xl p-3.5">
               <div className="flex items-center gap-2.5">
-                <Sparkles className="w-5 h-5 text-amber-600 shrink-0" />
+                <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
                 <div>
-                  <h4 className="text-xs font-black uppercase text-amber-950 tracking-wider">
+                  <h4 className="text-xs font-bold text-indigo-950">
                     Reusable Upgrade Extras Saved to Truck Profile
                   </h4>
-                  <p className="text-2xs text-amber-800 mt-0.5">
-                    These options automatically appear in your Quote Compiler & RFP Proposal Builder. You can also add options on the fly while quoting.
+                  <p className="text-[11px] text-indigo-700/90 mt-0.5">
+                    These options automatically appear in your Quote Compiler &amp; RFP Proposal Builder.
                   </p>
                 </div>
               </div>
             </div>
 
             {/* Create New Extra Preset Form */}
-            <div className="bg-neutral-50 p-4 rounded-2xl border border-neutral-200 space-y-3">
-              <h5 className="text-xs font-bold text-neutral-900 flex items-center gap-1.5">
-                <PlusCircle className="w-4 h-4 text-amber-500" />
+            <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+              <h5 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <PlusCircle className="w-4 h-4 text-indigo-600" />
                 <span>Add Reusable Extra Preset</span>
               </h5>
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-4">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-500 mb-1">Extra Item Name</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Extra Item Name</label>
                   <input
                     type="text"
                     value={newExtraName}
                     onChange={(e) => setNewExtraName(e.target.value)}
                     placeholder="e.g. Agua Fresca Station / Churro Bar"
-                    className="w-full text-xs font-bold px-3 py-2 bg-white border border-neutral-300 rounded-xl focus:border-amber-500 outline-none"
+                    className="w-full text-xs font-semibold px-3 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:border-indigo-500 outline-none"
                   />
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-500 mb-1">Category</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Category</label>
                   <select
                     value={newExtraCategory}
                     onChange={(e) => setNewExtraCategory(e.target.value)}
-                    className="w-full text-xs font-semibold px-3 py-2 bg-white border border-neutral-300 rounded-xl focus:border-amber-500 outline-none"
+                    className="w-full text-xs font-medium px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:border-indigo-500 outline-none"
                   >
                     <option value="Drink">Drink</option>
                     <option value="Side">Side</option>
@@ -1937,11 +1878,11 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-500 mb-1">Calculation</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Calculation</label>
                   <select
                     value={newExtraUnitType}
                     onChange={(e) => setNewExtraUnitType(e.target.value as any)}
-                    className="w-full text-xs font-semibold px-2 py-2 bg-white border border-neutral-300 rounded-xl focus:border-amber-500 outline-none"
+                    className="w-full text-xs font-medium px-2 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:border-indigo-500 outline-none"
                   >
                     <option value="per person">Per Person</option>
                     <option value="flat fee">Flat Fee</option>
@@ -1949,7 +1890,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-500 mb-1">Price ($)</label>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Price ($)</label>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -1965,16 +1906,16 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                       setNewExtraPrice(isNaN(parsed) ? 0 : parsed);
                     }}
                     placeholder="0.00"
-                    className="w-full text-xs font-bold px-3 py-2 bg-white border border-neutral-300 rounded-xl focus:border-amber-500 outline-none"
+                    className="w-full text-xs font-bold px-2.5 py-2 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:border-indigo-500 outline-none"
                   />
                 </div>
 
-                <div className="sm:col-span-1 sm:pt-4">
+                <div className="sm:col-span-1">
                   <button
                     type="button"
                     disabled={savingPresets || !newExtraName.trim()}
                     onClick={handleAddExtraPreset}
-                    className="w-full py-2.5 sm:py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-amber-400 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     title="Add and save preset to truck profile"
                   >
                     <Plus className="w-4 h-4" />
@@ -1986,26 +1927,26 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
 
             {/* Presets List */}
             <div className="space-y-2">
-              <h5 className="text-xs font-extrabold uppercase tracking-wider text-neutral-600">
+              <h5 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                 Active Saved Extras ({extrasPresets.length})
               </h5>
 
               {extrasPresets.length === 0 ? (
-                <div className="p-8 text-center bg-white border border-dashed border-neutral-200 rounded-2xl text-xs text-neutral-500">
+                <div className="p-8 text-center bg-white border border-dashed border-slate-200 rounded-xl text-xs text-slate-500">
                   No upgrade extras saved to truck profile yet. Add your standard drink bars, dessert trays, or equipment fees above.
                 </div>
               ) : (
                 <div className={`grid grid-cols-1 sm:grid-cols-2 ${isStandalonePage ? 'xl:grid-cols-3' : ''} gap-3`}>
                   {extrasPresets.map(extra => (
-                    <div key={extra.id} className="p-3.5 bg-white border border-neutral-200 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
-                      <div>
+                    <div key={extra.id} className="p-3 bg-white border border-slate-200 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-neutral-900">{extra.name}</span>
-                          <span className="text-3xs font-extrabold uppercase px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-600">
+                          <span className="text-xs font-bold text-slate-900 truncate">{extra.name}</span>
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
                             {extra.category || 'Upgrade'}
                           </span>
                         </div>
-                        <p className="text-[11px] text-amber-700 font-bold font-mono mt-0.5">
+                        <p className="text-[11px] text-indigo-600 font-bold font-mono mt-0.5">
                           ${(extra.unit_price ?? extra.pricePerUnit).toFixed(2)} ({extra.unitLabel || 'per person'})
                         </p>
                       </div>
@@ -2013,7 +1954,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                       <button
                         type="button"
                         onClick={() => handleRemoveExtraPreset(extra.id)}
-                        className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
                         title="Remove preset"
                       >
                         <Trash2 className="w-4 h-4" />

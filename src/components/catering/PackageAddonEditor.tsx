@@ -81,30 +81,30 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
   };
 
   return (
-    <div className="space-y-4 bg-neutral-50/70 p-5 rounded-2xl border border-neutral-200">
+    <div className="space-y-3 bg-slate-50/70 p-3.5 sm:p-4 rounded-xl border border-slate-200">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-800 flex items-center gap-1.5">
-            <PlusCircle className="w-4 h-4 text-amber-500" />
-            <span>Optional Add-On Upgrades Builder</span>
+          <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <PlusCircle className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Optional Add-On Upgrades</span>
           </h4>
-          <p className="text-2xs text-neutral-500">
-            Configure extra offerings (Drinks, Sides, Platters) with guest-based or flat rate billing methods.
+          <p className="text-[11px] text-slate-500">
+            Extra offerings (drinks, sides, platters) billed per guest or flat fee.
           </p>
         </div>
         {!isLocked && (
           <button
             type="button"
             onClick={handleAddAddon}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-lg text-2xs font-bold transition-all hover:scale-[1.02] shadow-sm"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Upgrade Add-on</span>
+            <span>Add Upgrade</span>
           </button>
         )}
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {addons.map((addon, idx) => {
           const categoryIcon = CATEGORY_ICONS[addon.category || 'Side'] || CATEGORY_ICONS['Custom'];
           const isPerGuest = (addon.calculation_type || 'per_guest') === 'per_guest';
@@ -112,14 +112,13 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
           return (
             <div 
               key={addon.id || idx} 
-              className="p-3.5 bg-white rounded-xl border border-neutral-200/80 hover:border-neutral-300 transition-colors space-y-3 shadow-xs"
+              className="p-3 bg-white rounded-xl border border-slate-200 hover:border-slate-300 transition-colors space-y-2.5"
             >
-              {/* Row 1: Name, Category, Calculation Type */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                {/* Addon Name */}
-                <div className="md:col-span-5">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
-                    Add-on Item Title
+              {/* Row 1: Title, Category, Billing Mode, Delete */}
+              <div className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-12 sm:col-span-5">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Upgrade Name
                   </label>
                   <input
                     type="text"
@@ -127,25 +126,24 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
                     disabled={isLocked}
                     value={addon.name}
                     onChange={(e) => handleUpdateField(idx, 'name', e.target.value)}
-                    placeholder="e.g. Handmade Churros / Fruit Skewers Platter"
-                    className="w-full text-xs font-bold px-3 py-1.5 bg-neutral-50 hover:bg-neutral-100/50 focus:bg-white border border-neutral-200 focus:border-amber-500 rounded-lg transition-colors focus:outline-none"
+                    placeholder="e.g. Fresh Guacamole & Chips"
+                    className="w-full text-xs font-semibold px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 rounded-lg transition-colors focus:outline-none text-slate-900"
                   />
                 </div>
 
-                {/* Category Selector */}
-                <div className="md:col-span-3">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
-                    Category Group
+                <div className="col-span-6 sm:col-span-3">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Category
                   </label>
                   <div className="relative flex items-center">
-                    <span className="absolute left-2.5 z-10 pointer-events-none">
+                    <span className="absolute left-2 z-10 pointer-events-none">
                       {categoryIcon}
                     </span>
                     <select
                       disabled={isLocked}
                       value={addon.category || 'Side'}
                       onChange={(e) => handleUpdateField(idx, 'category', e.target.value)}
-                      className="w-full text-xs font-semibold pl-8 pr-2 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg uppercase tracking-wider focus:border-amber-500 focus:outline-none"
+                      className="w-full text-xs font-medium pl-7 pr-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none text-slate-800"
                     >
                       {CATEGORIES.map(cat => (
                         <option key={cat.value} value={cat.value}>
@@ -156,20 +154,19 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
                   </div>
                 </div>
 
-                {/* Calculation Mode Toggle */}
-                <div className="md:col-span-4">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
-                    Calculation Logic
+                <div className="col-span-6 sm:col-span-3">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Pricing Type
                   </label>
-                  <div className="grid grid-cols-2 gap-1 bg-neutral-100 p-0.5 rounded-lg border border-neutral-200/40">
+                  <div className="grid grid-cols-2 gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
                     <button
                       type="button"
                       disabled={isLocked}
                       onClick={() => handleUpdateField(idx, 'calculation_type', 'per_guest')}
-                      className={`text-[10px] font-bold py-1 px-1.5 rounded-md transition-all text-center uppercase tracking-wide ${
+                      className={`text-[10px] font-bold py-1 px-1 rounded-md transition-all text-center cursor-pointer ${
                         isPerGuest
-                          ? 'bg-white text-amber-900 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-700'
+                          ? 'bg-white text-indigo-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-700'
                       }`}
                     >
                       Per Guest
@@ -178,27 +175,39 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
                       type="button"
                       disabled={isLocked}
                       onClick={() => handleUpdateField(idx, 'calculation_type', 'flat_fee')}
-                      className={`text-[10px] font-bold py-1 px-1.5 rounded-md transition-all text-center uppercase tracking-wide ${
+                      className={`text-[10px] font-bold py-1 px-1 rounded-md transition-all text-center cursor-pointer ${
                         !isPerGuest
-                          ? 'bg-white text-amber-900 shadow-xs'
-                          : 'text-neutral-500 hover:text-neutral-700'
+                          ? 'bg-white text-indigo-700 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-700'
                       }`}
                     >
                       Flat Fee
                     </button>
                   </div>
                 </div>
+
+                <div className="hidden sm:flex sm:col-span-1 justify-end">
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAddon(idx)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      title="Remove add-on option"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Row 2: Price, Unit Label, Custom Description, Delete Button */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-                {/* Rate/Price */}
-                <div className="md:col-span-3 relative">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
-                    Rate per Unit
+              {/* Row 2: Rate, Unit Label, Notes */}
+              <div className="grid grid-cols-12 gap-2 items-end">
+                <div className="col-span-5 sm:col-span-3">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Price ($)
                   </label>
                   <div className="relative flex items-center">
-                    <DollarSign className="w-3.5 h-3.5 absolute left-2.5 text-neutral-400 pointer-events-none" />
+                    <DollarSign className="w-3 h-3 absolute left-2 text-slate-400 pointer-events-none" />
                     <input
                       type="text"
                       inputMode="decimal"
@@ -216,14 +225,13 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
                         handleUpdateField(idx, 'pricePerUnit', isNaN(parsed) ? 0 : parsed);
                       }}
                       placeholder="0.00"
-                      className="w-full text-xs font-extrabold pl-7 pr-2 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:border-amber-500 focus:outline-none"
+                      className="w-full text-xs font-bold pl-6 pr-2 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none text-slate-900"
                     />
                   </div>
                 </div>
 
-                {/* Unit Label Override */}
-                <div className="md:col-span-3">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
+                <div className="col-span-5 sm:col-span-3">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
                     Unit Label
                   </label>
                   <input
@@ -231,38 +239,36 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
                     disabled={isLocked}
                     value={addon.unitLabel}
                     onChange={(e) => handleUpdateField(idx, 'unitLabel', e.target.value)}
-                    placeholder={isPerGuest ? 'per person' : 'flat rate'}
-                    className="w-full text-xs font-medium px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:border-amber-500 focus:outline-none"
+                    placeholder={isPerGuest ? 'per person' : 'flat fee'}
+                    className="w-full text-xs px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none text-slate-700"
                   />
                 </div>
 
-                {/* Short Description */}
-                <div className="md:col-span-5">
-                  <label className="block text-3xs font-extrabold uppercase text-neutral-400 mb-1">
-                    Add-on Description / Accommodations
+                <div className="col-span-2 flex sm:hidden justify-end">
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAddon(idx)}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      title="Remove add-on option"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="col-span-12 sm:col-span-6">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                    Short Note (Optional)
                   </label>
                   <input
                     type="text"
                     disabled={isLocked}
                     value={addon.description || ''}
                     onChange={(e) => handleUpdateField(idx, 'description', e.target.value)}
-                    placeholder="e.g. Includes warm caramel sauce and napkins"
-                    className="w-full text-xs px-3 py-1.5 bg-neutral-50 border border-neutral-200 rounded-lg focus:border-amber-500 focus:outline-none"
+                    placeholder="e.g. Includes warm caramel sauce & napkins"
+                    className="w-full text-xs px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none text-slate-700"
                   />
-                </div>
-
-                {/* Remove Button */}
-                <div className="md:col-span-1 text-right pt-4">
-                  {!isLocked && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAddon(idx)}
-                      className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                      title="Remove add-on option"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
@@ -270,11 +276,10 @@ export const PackageAddonEditor: React.FC<PackageAddonEditorProps> = ({
         })}
 
         {addons.length === 0 && (
-          <div className="text-center py-6 px-4 bg-white border border-dashed border-neutral-200 rounded-xl">
-            <PlusCircle className="w-8 h-8 text-neutral-300 mx-auto mb-2" />
-            <p className="text-xs font-bold text-neutral-500">No Upgrades Defined</p>
-            <p className="text-[11px] text-neutral-400 max-w-xs mx-auto mt-0.5">
-              Offer optional beverage bars, dessert tables, or setup services for extra revenue.
+          <div className="text-center py-5 px-4 bg-white border border-dashed border-slate-200 rounded-xl">
+            <p className="text-xs font-semibold text-slate-500">No optional upgrades added yet</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Add beverage bars, dessert platters, or setup services for extra revenue.
             </p>
           </div>
         )}
