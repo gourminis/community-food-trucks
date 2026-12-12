@@ -8,5 +8,6 @@ coverage/
 !.env.example
 .firebase/
 .square-config-store.json
+.gateway-config-store.json
 *serviceAccount*.json
 *.pem

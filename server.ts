@@ -58,6 +58,8 @@ import {
   requireSelfOrSuperAdmin,
   verifyTruckOwnership,
   verifyLocationManagement,
+  fetchFirestoreDocAsAdmin,
+  patchFirestoreDocAsAdmin,
 } from './src/server/authMiddleware';
 
 const currentFilename = typeof import.meta !== 'undefined' && import.meta.url ? fileURLToPath(import.meta.url) : (typeof __filename !== 'undefined' ? __filename : '');
@@ -216,7 +218,11 @@ async function startServer() {
 
   app.use('/api/admin/bugs', restrictFoodieFromVendorAdminRoutes, createAdminBugsRouter(firestoreDb));
   app.use('/api/unsplash', createUnsplashRouter(firestoreDb));
-  app.use('/api', createPublicGuestIntakeRouter(firestoreDb));
+  app.use('/api', createPublicGuestIntakeRouter(firestoreDb, {
+    onCateringRfpCreated: async (info) => {
+      await dispatchCateringIntakeAlerts(info.requestId, info.clientAccessToken);
+    },
+  }));
 
   // -------------------------------------------------------------
   // PRINTABLE SIGNAGE & QR EMAIL DISPATCH ENDPOINT
@@ -233,7 +239,8 @@ async function startServer() {
       const safeHref = escapeHtmlServer(safeHttpUrl(targetUrl));
       const safeUrlText = escapeHtmlServer(String(targetUrl || '').slice(0, 500));
 
-      const effectiveGw = await getEffectiveGatewayConfig();
+      const callerSuperToken = req.userContext?.isSuperAdmin ? req.userContext.idToken : undefined;
+      const effectiveGw = await getEffectiveGatewayConfig(undefined, callerSuperToken);
       if (!effectiveGw.emailProvider || effectiveGw.emailProvider === 'SIMULATION') {
         return res.status(400).json({
           error: 'No active email provider configured. Configure Brevo, Resend, or Custom SMTP in Admin Email Settings.'
@@ -921,22 +928,43 @@ async function startServer() {
         return res.status(400).json({ error: 'Valid recipient email address is required' });
       }
 
-      // 1. Resolve Gateway Settings (supports Custom SMTP, Resend, Brevo REST API, and Brevo SMTP Relay)
+      // 1. Resolve Gateway Settings (reads active Resend / Custom SMTP / SendGrid / Brevo config from Email & SMS Gateway in Firestore)
+      const callerSuperToken = user.isSuperAdmin ? user.idToken : undefined;
       const effectiveGw = await getEffectiveGatewayConfig(
         user.isSuperAdmin && reqBrevoKey
           ? { brevoApiKey: reqBrevoKey, emailProvider: 'BREVO', fromName: reqFromName, fromEmail: reqFromEmail }
-          : undefined
+          : undefined,
+        callerSuperToken
       );
       if (!effectiveGw.emailProvider || effectiveGw.emailProvider === 'SIMULATION') {
         return res.status(400).json({
-          error: 'No active email provider configured. Configure Brevo, Resend, or Custom SMTP in Admin Email Settings.'
+          error: 'No active email provider configured. Configure Resend, Brevo, SendGrid, or Custom SMTP in Admin Email & SMS Gateway.'
         });
       }
 
+      const customLabelFromName =
+        runtimeLabelEmailTemplate.fromName &&
+        runtimeLabelEmailTemplate.fromName !== DEFAULT_LABEL_EMAIL_TEMPLATE.fromName
+          ? runtimeLabelEmailTemplate.fromName
+          : '';
+      const customLabelFromEmail =
+        runtimeLabelEmailTemplate.fromEmail &&
+        runtimeLabelEmailTemplate.fromEmail !== DEFAULT_LABEL_EMAIL_TEMPLATE.fromEmail
+          ? runtimeLabelEmailTemplate.fromEmail
+          : '';
+
       const gwForDispatch = {
         ...effectiveGw,
-        fromName: (user.isSuperAdmin ? reqFromName : '') || runtimeLabelEmailTemplate.fromName || effectiveGw.fromName || 'Gourminis Kitchen Label Studio',
-        fromEmail: (user.isSuperAdmin ? reqFromEmail : '') || runtimeLabelEmailTemplate.fromEmail || effectiveGw.fromEmail || 'gourminis@gmail.com'
+        fromName:
+          (user.isSuperAdmin ? reqFromName : '') ||
+          effectiveGw.fromName ||
+          customLabelFromName ||
+          'CommunityFoodTrucks.com Label Studio',
+        fromEmail:
+          (user.isSuperAdmin ? reqFromEmail : '') ||
+          effectiveGw.fromEmail ||
+          customLabelFromEmail ||
+          'catering@communityfoodtrucks.com'
       };
       let activeSubjectTemplate = customSubject || runtimeLabelEmailTemplate.subjectTemplate || '{{truckName}} - Printable Label Sheet: {{labelName}}';
       let activeHtmlTemplate = customHtml || runtimeLabelEmailTemplate.htmlBodyTemplate || '';
@@ -3803,24 +3831,56 @@ async function startServer() {
   // -------------------------------------------------------------
   // UNIVERSAL EMAIL & SMS MESSAGING GATEWAY ENDPOINTS
   // -------------------------------------------------------------
+  const LOCAL_GATEWAY_STORE_PATH = path.join(process.cwd(), '.gateway-config-store.json');
   let runtimeGatewayConfig: Record<string, any> = {};
+  let firestoreGatewayCache: Record<string, any> | null = null;
+  let firestoreGatewayCacheExpiresAt = 0;
+
+  if (!isProduction) {
+    try {
+      if (fs.existsSync(LOCAL_GATEWAY_STORE_PATH)) {
+        const rawLocal = JSON.parse(fs.readFileSync(LOCAL_GATEWAY_STORE_PATH, 'utf-8'));
+        if (rawLocal && typeof rawLocal === 'object') {
+          runtimeGatewayConfig = { ...rawLocal };
+        }
+      }
+    } catch {
+      // Non-fatal local cache read
+    }
+  }
+
+  function persistRuntimeGatewayConfig(cfg: Record<string, any>) {
+    runtimeGatewayConfig = { ...runtimeGatewayConfig, ...cfg };
+    firestoreGatewayCache = { ...(firestoreGatewayCache || {}), ...cfg };
+    firestoreGatewayCacheExpiresAt = Date.now() + 30 * 1000;
+    if (!isProduction) {
+      try {
+        fs.writeFileSync(LOCAL_GATEWAY_STORE_PATH, JSON.stringify(runtimeGatewayConfig, null, 2), 'utf-8');
+      } catch {
+        // Non-fatal local cache write
+      }
+    }
+  }
 
   function getEnvGatewayConfig(): Record<string, any> {
     const envCfg: Record<string, any> = {
-      fromName: process.env.EMAIL_FROM_NAME || 'Bellevue Food Trucks & Catering Hub',
+      fromName: process.env.EMAIL_FROM_NAME || 'Community Food Trucks & Catering Hub',
       fromEmail: process.env.EMAIL_FROM_ADDRESS || 'catering@communityfoodtrucks.com',
       replyToEmail: process.env.EMAIL_REPLY_TO || 'support@communityfoodtrucks.com',
       emailProvider: 'SIMULATION',
       smsProvider: 'SIMULATION',
     };
 
-    if (process.env.BREVO_API_KEY) {
+    if (process.env.RESEND_API_KEY) {
+      envCfg.emailProvider = 'RESEND';
+      envCfg.resendApiKey = process.env.RESEND_API_KEY;
+    } else if (process.env.BREVO_API_KEY) {
       envCfg.emailProvider = 'BREVO';
       envCfg.brevoApiKey = process.env.BREVO_API_KEY;
       if (process.env.BREVO_SMTP_LOGIN) envCfg.brevoSmtpLogin = process.env.BREVO_SMTP_LOGIN;
-    } else if (process.env.RESEND_API_KEY) {
-      envCfg.emailProvider = 'RESEND';
-      envCfg.resendApiKey = process.env.RESEND_API_KEY;
+    } else if (process.env.SENDGRID_API_KEY) {
+      envCfg.emailProvider = 'SENDGRID';
+      envCfg.sendgridApiKey = process.env.SENDGRID_API_KEY;
     } else if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
       envCfg.emailProvider = 'CUSTOM_SMTP';
       envCfg.smtpHost = process.env.SMTP_HOST;
@@ -3840,21 +3900,68 @@ async function startServer() {
     return envCfg;
   }
 
-  async function getEffectiveGatewayConfig(passedConfig?: any) {
-    // Keep system_settings/messaging_gateway strictly locked to Super Admins in Firestore;
-    // server-side dispatch resolves from environment variables, runtime admin cache, and explicit passedConfig.
-    const envConfig = getEnvGatewayConfig();
-    const cleanedPassed = passedConfig && typeof passedConfig === 'object' ? { ...passedConfig } : {};
-    // Do not let a default 'SIMULATION' placeholder from a guest client override a live server env provider
-    if (cleanedPassed.emailProvider === 'SIMULATION' && (runtimeGatewayConfig.emailProvider || envConfig.emailProvider !== 'SIMULATION')) {
-      delete cleanedPassed.emailProvider;
+  async function loadFirestoreGatewayConfig(superAdminIdToken?: string): Promise<Record<string, any>> {
+    const now = Date.now();
+    if (firestoreGatewayCache && firestoreGatewayCacheExpiresAt > now) {
+      return firestoreGatewayCache;
     }
-    if (cleanedPassed.smsProvider === 'SIMULATION' && (runtimeGatewayConfig.smsProvider || envConfig.smsProvider !== 'SIMULATION')) {
+    try {
+      const remoteDoc = await fetchFirestoreDocAsAdmin(
+        'system_settings',
+        'messaging_gateway',
+        superAdminIdToken
+      );
+      if (remoteDoc && typeof remoteDoc === 'object' && Object.keys(remoteDoc).length > 0) {
+        firestoreGatewayCache = remoteDoc;
+        firestoreGatewayCacheExpiresAt = now + 30 * 1000;
+        runtimeGatewayConfig = { ...runtimeGatewayConfig, ...remoteDoc };
+        if (!isProduction) {
+          try {
+            fs.writeFileSync(LOCAL_GATEWAY_STORE_PATH, JSON.stringify(runtimeGatewayConfig, null, 2), 'utf-8');
+          } catch {
+            // Non-fatal
+          }
+        }
+        return remoteDoc;
+      }
+    } catch (err) {
+      console.warn('[MessagingGateway] Firestore messaging_gateway lookup notice:', err);
+    }
+    return firestoreGatewayCache || {};
+  }
+
+  async function getEffectiveGatewayConfig(passedConfig?: any, superAdminIdToken?: string) {
+    // Resolves live Email & SMS Gateway settings saved in Firestore (system_settings/messaging_gateway)
+    // via Cloud Run IAM Service Account (or Super Admin ID token in local dev), merged with env & runtime cache.
+    const envConfig = getEnvGatewayConfig();
+    const firestoreCfg = await loadFirestoreGatewayConfig(superAdminIdToken);
+    const cleanedPassed = passedConfig && typeof passedConfig === 'object' ? { ...passedConfig } : {};
+    if (cleanedPassed && cleanedPassed.emailProvider && cleanedPassed.emailProvider !== 'SIMULATION' && superAdminIdToken) {
+      persistRuntimeGatewayConfig(cleanedPassed);
+    }
+    const hasConfiguredProvider =
+      (firestoreCfg.emailProvider && firestoreCfg.emailProvider !== 'SIMULATION') ||
+      (runtimeGatewayConfig.emailProvider && runtimeGatewayConfig.emailProvider !== 'SIMULATION') ||
+      envConfig.emailProvider !== 'SIMULATION';
+    const hasConfiguredSms =
+      (firestoreCfg.smsProvider && firestoreCfg.smsProvider !== 'SIMULATION') ||
+      (runtimeGatewayConfig.smsProvider && runtimeGatewayConfig.smsProvider !== 'SIMULATION') ||
+      envConfig.smsProvider !== 'SIMULATION';
+
+    // Never allow a guest/vendor placeholder 'SIMULATION' config to clobber the active Email & SMS Gateway provider
+    if (cleanedPassed.emailProvider === 'SIMULATION' && hasConfiguredProvider) {
+      delete cleanedPassed.emailProvider;
+      delete cleanedPassed.fromName;
+      delete cleanedPassed.fromEmail;
+      delete cleanedPassed.replyToEmail;
+    }
+    if (cleanedPassed.smsProvider === 'SIMULATION' && hasConfiguredSms) {
       delete cleanedPassed.smsProvider;
     }
     return {
       ...envConfig,
       ...runtimeGatewayConfig,
+      ...firestoreCfg,
       ...cleanedPassed,
     };
   }
@@ -4098,8 +4205,9 @@ async function startServer() {
     } else if (provider === 'RESEND') {
       const apiKey = (config?.resendApiKey || '').trim();
       if (!apiKey) {
-        return { success: false, provider: 'RESEND', error: 'Resend API key is missing' };
+        return { success: false, provider: 'RESEND', error: 'Resend API key is missing in Email & SMS Gateway settings.' };
       }
+      const effectiveFrom = fromEmail || 'onboarding@resend.dev';
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -4107,7 +4215,7 @@ async function startServer() {
           'Authorization': 'Bearer ' + apiKey
         },
         body: JSON.stringify({
-          from: `"${fromName}" <${fromEmail || 'onboarding@resend.dev'}>`,
+          from: `"${fromName.replace(/"/g, '')}" <${effectiveFrom}>`,
           to: [to],
           reply_to: replyTo || undefined,
           subject,
@@ -4117,17 +4225,112 @@ async function startServer() {
             ? {
                 attachments: attachments.map((a) => ({
                   filename: a.filename,
-                  content: a.contentBase64
+                  content: a.contentBase64,
+                  ...(a.contentType ? { content_type: a.contentType } : {})
                 }))
               }
             : {})
         })
       });
       const resData: any = await response.json().catch(() => ({}));
+      const durationMs = Date.now() - startedAt;
       if (!response.ok) {
-        return { success: false, provider: 'RESEND', error: resData.message || resData.error || 'Resend delivery failed', details: resData };
+        const errMsg = resData.message || resData.error || `Resend HTTP ${response.status} delivery failed`;
+        pushEmailDispatchLog({
+          id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          action: 'SEND',
+          provider: 'RESEND',
+          from: effectiveFrom,
+          to,
+          subject,
+          status: 'FAILED',
+          durationMs,
+          error: errMsg,
+          responseCode: response.status,
+        });
+        return { success: false, provider: 'RESEND', error: errMsg, details: resData, durationMs };
       }
-      return { success: true, provider: 'RESEND', messageId: resData.id, details: resData };
+      pushEmailDispatchLog({
+        id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        action: 'SEND',
+        provider: 'RESEND',
+        from: effectiveFrom,
+        to,
+        subject,
+        status: 'SENT',
+        durationMs,
+        messageId: resData.id,
+        accepted: [to],
+      });
+      return { success: true, provider: 'RESEND', messageId: resData.id, details: resData, durationMs };
+    } else if (provider === 'SENDGRID') {
+      const apiKey = (config?.sendgridApiKey || '').trim();
+      if (!apiKey) {
+        return { success: false, provider: 'SENDGRID', error: 'SendGrid API key is missing in Email & SMS Gateway settings.' };
+      }
+      const response = await fetch('https://api.sendgrid.com/v3/mail/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey,
+        },
+        body: JSON.stringify({
+          personalizations: [{ to: [{ email: to }] }],
+          from: { email: fromEmail, name: fromName },
+          ...(replyTo ? { reply_to: { email: replyTo } } : {}),
+          subject,
+          content: [
+            { type: 'text/plain', value: text || subject },
+            { type: 'text/html', value: html },
+          ],
+          ...(attachments && attachments.length > 0
+            ? {
+                attachments: attachments.map((a) => ({
+                  filename: a.filename,
+                  content: a.contentBase64,
+                  type: a.contentType || 'application/octet-stream',
+                  disposition: 'attachment',
+                })),
+              }
+            : {}),
+        }),
+      });
+      const durationMs = Date.now() - startedAt;
+      if (!response.ok) {
+        const resData: any = await response.json().catch(() => ({}));
+        const errMsg = resData?.errors?.[0]?.message || `SendGrid HTTP ${response.status} delivery failed`;
+        pushEmailDispatchLog({
+          id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          action: 'SEND',
+          provider: 'SENDGRID',
+          from: fromEmail,
+          to,
+          subject,
+          status: 'FAILED',
+          durationMs,
+          error: errMsg,
+          responseCode: response.status,
+        });
+        return { success: false, provider: 'SENDGRID', error: errMsg, details: resData, durationMs };
+      }
+      const sgMsgId = response.headers.get('x-message-id') || `sg_${Date.now()}`;
+      pushEmailDispatchLog({
+        id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        action: 'SEND',
+        provider: 'SENDGRID',
+        from: fromEmail,
+        to,
+        subject,
+        status: 'SENT',
+        durationMs,
+        messageId: sgMsgId,
+        accepted: [to],
+      });
+      return { success: true, provider: 'SENDGRID', messageId: sgMsgId, durationMs };
     } else if (provider === 'BREVO') {
       const apiKey = (config?.brevoApiKey || '').trim();
       if (!apiKey) {
@@ -4306,17 +4509,210 @@ async function startServer() {
     }
   }
 
+  app.post('/api/messaging/sync-gateway', requireSuperAdminOnly, async (req, res) => {
+    try {
+      const { gatewayConfig } = req.body || {};
+      if (gatewayConfig && typeof gatewayConfig === 'object') {
+        persistRuntimeGatewayConfig(gatewayConfig);
+      }
+      return res.json({
+        success: true,
+        emailProvider: runtimeGatewayConfig.emailProvider || 'SIMULATION',
+        smsProvider: runtimeGatewayConfig.smsProvider || 'SIMULATION',
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Failed to sync gateway configuration' });
+    }
+  });
+
+  /**
+   * Dispatches verified Catering / Public Event RFP confirmation email to the event host
+   * and new-RFP dispatch email alerts to each dispatched food truck owner via the active Email Gateway.
+   */
+  async function dispatchCateringIntakeAlerts(requestId: string, clientAccessToken: string): Promise<{
+    clientEmailed: boolean;
+    trucksEmailed: number;
+  }> {
+    let clientEmailed = false;
+    let trucksEmailed = 0;
+    if (!requestId || !clientAccessToken) return { clientEmailed, trucksEmailed };
+
+    try {
+      let reqData: Record<string, any> | null = await fetchFirestoreDocAsAdmin('catering_requests', requestId);
+      if (!reqData && firestoreDb) {
+        const snap = await getDoc(doc(firestoreDb, 'catering_requests', requestId)).catch(() => null);
+        if (snap && snap.exists()) reqData = snap.data() as Record<string, any>;
+      }
+      if (!reqData || reqData.clientAccessToken !== clientAccessToken) {
+        return { clientEmailed, trucksEmailed };
+      }
+
+      const effectiveGw = await getEffectiveGatewayConfig();
+      if (!effectiveGw.emailProvider || effectiveGw.emailProvider === 'SIMULATION') {
+        return { clientEmailed, trucksEmailed };
+      }
+
+      const isPublicEvent =
+        reqData.eventTypeCategory === 'PUBLIC_EVENT' || reqData.eventType === 'public_street_food';
+      const eventTitle = escapeHtmlServer(
+        reqData.eventTitle || (isPublicEvent ? 'Public Community Event' : 'Private Catering Event')
+      );
+      const clientName = escapeHtmlServer(reqData.clientName || 'Event Organizer');
+      const clientEmail = String(reqData.clientEmail || '').trim();
+      const eventDate = escapeHtmlServer(
+        reqData.eventDate || reqData.serviceDate || String(reqData.serviceStartTime || '').split('T')[0] || 'Upcoming Date'
+      );
+      const headcount = Number(reqData.headcount) || 0;
+      const eventAddress = escapeHtmlServer(reqData.eventAddress || 'Puget Sound Area');
+      const magicLink = `https://www.communityfoodtrucks.com/catering?mode=lookup&id=${encodeURIComponent(
+        requestId
+      )}&token=${encodeURIComponent(clientAccessToken)}`;
+      const dispatchedIds: string[] = Array.isArray(reqData.dispatchedTruckIds) ? reqData.dispatchedTruckIds : [];
+
+      // 1. Send confirmation email to the Event Host / Organizer
+      if (clientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clientEmail)) {
+        const hostSubject = isPublicEvent
+          ? `🎪 Public Event Request Received: ${reqData.eventTitle || 'Food Truck Booking'} (${eventDate})`
+          : `🍽️ Catering Request Received: ${reqData.eventTitle || 'Custom Proposals Incoming'} (${eventDate})`;
+        const hostHtml = `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
+            <div style="background: #0f172a; color: #ffffff; padding: 20px 24px; border-radius: 12px;">
+              <span style="display: inline-block; background: rgba(245, 158, 11, 0.2); color: #fbbf24; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: bold; text-transform: uppercase;">
+                ${isPublicEvent ? 'Public Event RFP' : 'Private Catering RFP'}
+              </span>
+              <h2 style="margin: 10px 0 4px 0; font-size: 20px;">We received your event request, ${clientName}!</h2>
+              <p style="margin: 0; color: #94a3b8; font-size: 13px;">
+                ${dispatchedIds.length > 0 ? `Broadcast live to ${dispatchedIds.length} verified food truck${dispatchedIds.length === 1 ? '' : 's'}.` : 'Queued for truck dispatch.'}
+              </p>
+            </div>
+            <div style="padding: 20px 0; color: #334155; font-size: 14px; line-height: 1.6;">
+              <div style="padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 18px;">
+                <p style="margin: 4px 0;"><strong>Event:</strong> ${eventTitle}</p>
+                <p style="margin: 4px 0;"><strong>Date:</strong> ${eventDate}</p>
+                <p style="margin: 4px 0;"><strong>Expected Guests:</strong> ${headcount}</p>
+                <p style="margin: 4px 0;"><strong>Location:</strong> ${eventAddress}</p>
+              </div>
+              <p>Use your private Event Vault link below anytime to review incoming food truck proposals, menus, and messages:</p>
+              <div style="text-align: center; margin: 24px 0;">
+                <a href="${magicLink}" style="display: inline-block; background: #f59e0b; color: #0f172a; font-weight: 800; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 10px;">
+                  Open Your Event Proposal Vault →
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+        const hostRes = await dispatchEmail(
+          effectiveGw,
+          clientEmail,
+          hostSubject,
+          hostHtml,
+          `Your event request (${reqData.eventTitle || 'Food Truck Event'}) on ${reqData.eventDate || ''} has been received. View proposals: ${magicLink}`
+        );
+        clientEmailed = Boolean(hostRes.success);
+      }
+
+      // 2. If dispatched to trucks (e.g. Auto-Dispatch ON or Single-Truck QR), email each dispatched truck owner
+      for (const tid of dispatchedIds.slice(0, 35)) {
+        try {
+          let truckDoc: Record<string, any> | null = await fetchFirestoreDocAsAdmin('trucks', tid);
+          if (!truckDoc && firestoreDb) {
+            const tSnap = await getDoc(doc(firestoreDb, 'trucks', tid)).catch(() => null);
+            if (tSnap && tSnap.exists()) truckDoc = tSnap.data() as Record<string, any>;
+          }
+          if (!truckDoc) continue;
+
+          let ownerEmail = String(
+            truckDoc.contactEmail || truckDoc.email || truckDoc.ownerEmail || ''
+          ).trim();
+          if (!ownerEmail && truckDoc.ownerId) {
+            const ownerDoc = await fetchFirestoreDocAsAdmin('owners', String(truckDoc.ownerId));
+            if (ownerDoc?.email) ownerEmail = String(ownerDoc.email).trim();
+          }
+          if (!ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ownerEmail)) continue;
+
+          const truckName = escapeHtmlServer(truckDoc.name || 'Food Truck');
+          const portalLink = `https://www.communityfoodtrucks.com/portal?tab=catering&requestId=${encodeURIComponent(requestId)}`;
+          const vendorSubject = isPublicEvent
+            ? `🎪 New Public Event Opportunity for ${truckDoc.name || 'Your Truck'}: ${reqData.eventTitle || 'Public Event'} (${eventDate})`
+            : `🎯 New Catering RFP Dispatched to ${truckDoc.name || 'Your Truck'}: ${reqData.eventTitle || 'Private Catering'} (${headcount} Guests)`;
+          const vendorHtml = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
+              <div style="background: #0f172a; color: #ffffff; padding: 20px 24px; border-radius: 12px;">
+                <span style="display: inline-block; background: rgba(16, 185, 129, 0.2); color: #34d399; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: bold; text-transform: uppercase;">
+                  ${isPublicEvent ? 'Public Event Opportunity' : 'New Catering RFP Dispatched'}
+                </span>
+                <h2 style="margin: 10px 0 4px 0; font-size: 20px;">New Event Lead for ${truckName}</h2>
+              </div>
+              <div style="padding: 20px 0; color: #334155; font-size: 14px; line-height: 1.6;">
+                <div style="padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 18px;">
+                  <p style="margin: 4px 0;"><strong>Event:</strong> ${eventTitle} (${isPublicEvent ? 'Public Event — Apply Free or Propose Minimum Guarantee' : 'Private Catering'})</p>
+                  <p style="margin: 4px 0;"><strong>Organizer:</strong> ${clientName}</p>
+                  <p style="margin: 4px 0;"><strong>Date:</strong> ${eventDate}</p>
+                  <p style="margin: 4px 0;"><strong>Estimated Attendance:</strong> ${headcount} guests</p>
+                  <p style="margin: 4px 0;"><strong>Location:</strong> ${eventAddress}</p>
+                </div>
+                <div style="text-align: center; margin: 24px 0;">
+                  <a href="${portalLink}" style="display: inline-block; background: #0f172a; color: #fbbf24; font-weight: 800; font-size: 14px; text-decoration: none; padding: 12px 24px; border-radius: 10px;">
+                    ${isPublicEvent ? 'Respond to Public Event →' : 'Submit Catering Proposal →'}
+                  </a>
+                </div>
+              </div>
+            </div>
+          `;
+          const vRes = await dispatchEmail(
+            effectiveGw,
+            ownerEmail,
+            vendorSubject,
+            vendorHtml,
+            `New ${isPublicEvent ? 'Public Event' : 'Catering RFP'} for ${truckDoc.name || 'your truck'} on ${reqData.eventDate || ''} (${headcount} guests). Respond here: ${portalLink}`
+          );
+          if (vRes.success) trucksEmailed++;
+        } catch (vErr) {
+          console.warn('[CateringIntakeAlert] Vendor email warning:', vErr);
+        }
+      }
+    } catch (err) {
+      console.warn('[CateringIntakeAlert] Error dispatching intake alerts:', err);
+    }
+
+    return { clientEmailed, trucksEmailed };
+  }
+
+  app.post('/api/catering/notify-intake', emailDispatchRateLimiter, async (req, res) => {
+    try {
+      const requestId = String(req.body?.requestId || '').trim();
+      const clientAccessToken = String(req.body?.clientAccessToken || '').trim();
+      if (!requestId || !clientAccessToken) {
+        return res.status(400).json({ error: 'requestId and clientAccessToken are required' });
+      }
+      const summary = await dispatchCateringIntakeAlerts(requestId, clientAccessToken);
+      return res.json({ success: true, ...summary });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || 'Failed to notify catering intake' });
+    }
+  });
+
   app.post('/api/messaging/send-email', requireVendorOrAdmin, emailDispatchRateLimiter, async (req, res) => {
     try {
       const user = req.userContext!;
-      const { gatewayConfig, to, subject, html, text } = req.body;
+      const { gatewayConfig, to, subject, html, text, attachments } = req.body;
       if (!to || !subject || !html) {
         return res.status(400).json({ error: 'Missing required parameters: to, subject, html' });
       }
 
       // Only verified Super Admins may supply an inline gatewayConfig override
-      const effectiveConfig = await getEffectiveGatewayConfig(user.isSuperAdmin ? gatewayConfig : undefined);
-      const result = await dispatchEmail(effectiveConfig, to, subject, html, text);
+      const effectiveConfig = await getEffectiveGatewayConfig(
+        user.isSuperAdmin ? gatewayConfig : undefined,
+        user.isSuperAdmin ? user.idToken : undefined
+      );
+      const result = await dispatchEmail(
+        effectiveConfig,
+        to,
+        subject,
+        html,
+        text,
+        Array.isArray(attachments) ? attachments : undefined
+      );
 
       if (!result.success) {
         return res.status(400).json(result);
@@ -4333,7 +4729,7 @@ async function startServer() {
       const { gatewayConfig, recipientEmail, subject: customSubject, html: customHtml } = req.body;
       const targetEmail = recipientEmail?.trim() || req.body.to?.trim() || 'gourminis@gmail.com';
 
-      const effectiveConfig = await getEffectiveGatewayConfig(gatewayConfig);
+      const effectiveConfig = await getEffectiveGatewayConfig(gatewayConfig, req.userContext?.idToken);
       const provider = effectiveConfig.emailProvider || 'SIMULATION';
       const senderName = effectiveConfig.fromName || 'Bellevue Food Trucks & Catering Hub';
       const senderEmail = effectiveConfig.fromEmail || 'gourminis@gmail.com';
@@ -4792,7 +5188,10 @@ async function startServer() {
         return res.status(400).json({ error: 'Missing required parameters: to, message' });
       }
 
-      const effectiveConfig = await getEffectiveGatewayConfig(user.isSuperAdmin ? gatewayConfig : undefined);
+      const effectiveConfig = await getEffectiveGatewayConfig(
+        user.isSuperAdmin ? gatewayConfig : undefined,
+        user.isSuperAdmin ? user.idToken : undefined
+      );
       const provider = effectiveConfig?.smsProvider || 'SIMULATION';
       if (provider === 'TWILIO' && effectiveConfig?.twilioAccountSid && effectiveConfig?.twilioAuthToken) {
         const auth = Buffer.from(effectiveConfig.twilioAccountSid + ':' + effectiveConfig.twilioAuthToken).toString('base64');
@@ -4825,7 +5224,7 @@ async function startServer() {
   app.post('/api/messaging/test-connection', requireSuperAdminOnly, emailDispatchRateLimiter, async (req, res) => {
     try {
       const { gatewayConfig, testEmail, testPhone } = req.body;
-      const effectiveConfig = await getEffectiveGatewayConfig(gatewayConfig);
+      const effectiveConfig = await getEffectiveGatewayConfig(gatewayConfig, req.userContext?.idToken);
 
       if (testEmail) {
         const result = await dispatchEmail(

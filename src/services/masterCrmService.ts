@@ -2400,14 +2400,19 @@ export async function dispatchBroadcastCampaign(payload: MarketingCampaignPayloa
 export async function saveGatewayConfigToDb(config: any) {
   try {
     const docRef = doc(db, 'system_settings', 'messaging_gateway');
-    await setDoc(
-      docRef,
-      {
-        ...config,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    const payload = {
+      ...config,
+      updatedAt: new Date().toISOString()
+    };
+    await setDoc(docRef, payload, { merge: true });
+
+    // Immediately sync the active backend instance cache so email/SMS endpoints reflect updates without delay
+    fetch('/api/messaging/sync-gateway', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gatewayConfig: payload }),
+    }).catch(() => {});
+
     siteActivityService
       .logActivityEvent({
         type: 'gateway_config',

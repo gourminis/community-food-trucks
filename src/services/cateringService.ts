@@ -20,6 +20,24 @@ import { adminNotificationService } from './adminNotificationService';
 import { triggerNotificationEvent } from './messagingTriggerService';
 import { getTruckLogoImage } from '../utils/defaultImages';
 
+export const DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS =
+  'Collects a refundable deposit hold upfront and refunds gross walk-up food & beverage sales dollar-for-dollar up to the minimum guarantee amount collected (excluding sales tax, tips, and merchant processing fees).';
+
+export function isPublicEventRequest(
+  req?: { eventTypeCategory?: string; eventType?: string; eventTitle?: string } | null
+): boolean {
+  if (!req) return false;
+  if (req.eventTypeCategory === 'PUBLIC_EVENT') return true;
+  if (req.eventTypeCategory === 'PRIVATE_CATERING') return false;
+  const rawType = String(req.eventType || '').toLowerCase();
+  if (rawType === 'public_street_food' || rawType === 'public_event') return true;
+  if (rawType === 'private_catering') return false;
+  const combined = `${rawType} ${String(req.eventTitle || '').toLowerCase()}`;
+  return /\b(public|festival|rally|street fair|farmers market|community fair|carnival|block party|concert|pop-up)\b/.test(
+    combined
+  );
+}
+
 // Helper to handle Firestore errors with a standard diagnostic JSON structure
 function handleFirestoreError(error: unknown, operationType: string, path: string | null): never {
   const errInfo = {
@@ -620,7 +638,7 @@ export const cateringService = {
         console.warn('[CateringInquiry] Alias setDoc warning:', aliasErr);
       }
 
-      // If auto-dispatched or single-truck QR, also write dispatch records to cateringDispatches
+      // If auto-dispatched or single-truck QR, also write dispatch records to cateringDispatches and trigger truck owner notifications
       if (dispatchedTruckIds.length > 0) {
         for (let i = 0; i < dispatchedTruckIds.length; i++) {
           const tId = dispatchedTruckIds[i];
@@ -637,7 +655,41 @@ export const cateringService = {
             dispatchedAt: serverTimestamp(),
             createdAt: serverTimestamp(),
           }).catch(() => {});
+
+          ownerNotificationService
+            .triggerNotification({
+              truckId: tId,
+              truckName: tName,
+              type: 'NEW_DISPATCH',
+              title:
+                resolvedCategory === 'PUBLIC_EVENT'
+                  ? '🎪 New Public Event Opportunity Dispatched'
+                  : '🎯 New Catering RFP Dispatched',
+              message: `You've received a new ${
+                resolvedCategory === 'PUBLIC_EVENT' ? 'public event' : 'catering'
+              } request for ${originalTypeTitle} (${inquiryData.headcount || 0} guests${
+                targetBudget > 0 ? `, Budget: $${targetBudget.toLocaleString()}` : ''
+              }). Submit your proposal!`,
+              requestId: id,
+              eventDetails: {
+                eventType: originalTypeTitle,
+                eventDate: (inquiryData.serviceStartTime || (inquiryData as any).eventDate || '').split('T')[0],
+                clientName: inquiryData.clientName || 'Event Host',
+                headcount: inquiryData.headcount,
+                amount: targetBudget,
+              },
+            })
+            .catch(() => {});
         }
+      }
+
+      // Trigger verified backend email delivery for both Event Host confirmation & Dispatched Truck Owner alerts
+      if (typeof fetch !== 'undefined') {
+        fetch('/api/catering/notify-intake', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestId: id, clientAccessToken }),
+        }).catch(() => {});
       }
 
       // Update local memory cache for fast same-session reads
@@ -1174,31 +1226,57 @@ export const cateringService = {
   },
 
   async getAutoDispatchConfig(): Promise<{ autoDispatchEnabled: boolean; excludeGhostTrucks: boolean }> {
+    // 1. Primary doc ('platform_settings/catering_dispatch') is public-readable in firestore.rules so guests & foodies can read Auto-Dispatch status
     try {
-      const snap = await getDoc(doc(db, 'platform_settings', 'catering_dispatch_config'));
-      if (snap.exists()) {
-        const data = snap.data();
+      const publicSnap = await getDoc(doc(db, 'platform_settings', 'catering_dispatch'));
+      if (publicSnap.exists()) {
+        const data = publicSnap.data();
         return {
           autoDispatchEnabled: Boolean(data.autoDispatchEnabled),
           excludeGhostTrucks: data.excludeGhostTrucks !== false
         };
       }
     } catch (err) {
-      console.warn('Could not read catering_dispatch_config:', err);
+      console.warn('Could not read platform_settings/catering_dispatch:', err);
+    }
+
+    // 2. Legacy fallback ('platform_settings/catering_dispatch_config') for admins/vendors, auto-backfilling 'catering_dispatch' if Super Admin
+    try {
+      const legacySnap = await getDoc(doc(db, 'platform_settings', 'catering_dispatch_config'));
+      if (legacySnap.exists()) {
+        const data = legacySnap.data();
+        const resolved = {
+          autoDispatchEnabled: Boolean(data.autoDispatchEnabled),
+          excludeGhostTrucks: data.excludeGhostTrucks !== false
+        };
+        if (auth?.currentUser?.email?.toLowerCase() === 'gourminis@gmail.com') {
+          setDoc(
+            doc(db, 'platform_settings', 'catering_dispatch'),
+            {
+              ...resolved,
+              updatedAt: new Date().toISOString()
+            },
+            { merge: true }
+          ).catch(() => {});
+        }
+        return resolved;
+      }
+    } catch {
+      // Expected for anonymous guests if legacy doc hasn't been synced yet
     }
     return { autoDispatchEnabled: false, excludeGhostTrucks: true };
   },
 
   async setAutoDispatchConfig(autoDispatchEnabled: boolean): Promise<void> {
-    await setDoc(
-      doc(db, 'platform_settings', 'catering_dispatch_config'),
-      {
-        autoDispatchEnabled,
-        excludeGhostTrucks: true,
-        updatedAt: new Date().toISOString()
-      },
-      { merge: true }
-    );
+    const payload = {
+      autoDispatchEnabled,
+      excludeGhostTrucks: true,
+      updatedAt: new Date().toISOString()
+    };
+    await Promise.all([
+      setDoc(doc(db, 'platform_settings', 'catering_dispatch'), payload, { merge: true }),
+      setDoc(doc(db, 'platform_settings', 'catering_dispatch_config'), payload, { merge: true }).catch(() => {})
+    ]);
   },
 
   async getDispatchesForTruck(truckId: string): Promise<CateringDispatch[]> {
@@ -1848,6 +1926,15 @@ export const cateringService = {
       if (newBid.selectedPackageOptionId) firestorePayload.selectedPackageOptionId = newBid.selectedPackageOptionId;
       if (newBid.selectedPackageTierName) firestorePayload.selectedPackageTierName = newBid.selectedPackageTierName;
       if (newBid.selectedAddOnIds) firestorePayload.selectedAddOnIds = newBid.selectedAddOnIds;
+      if (newBid.proposalType) firestorePayload.proposalType = newBid.proposalType;
+      if (newBid.publicEventResponseMode) firestorePayload.publicEventResponseMode = newBid.publicEventResponseMode;
+      if (newBid.minimumGuaranteeAmount !== undefined) {
+        firestorePayload.minimumGuaranteeAmount = Number(newBid.minimumGuaranteeAmount) || 0;
+      }
+      if (newBid.depositHoldAmount !== undefined) {
+        firestorePayload.depositHoldAmount = Number(newBid.depositHoldAmount) || 0;
+      }
+      if (newBid.guaranteeTerms) firestorePayload.guaranteeTerms = String(newBid.guaranteeTerms).slice(0, 2000);
 
       const sanitizedBidPayload = sanitizeForFirestore(firestorePayload);
 
@@ -1876,12 +1963,28 @@ export const cateringService = {
 
       // Dispatch global notification & outbound Email/SMS to client/event host
       if (!isDraft) {
+        const isPublicApplyFree =
+          newBid.proposalType === 'PUBLIC_EVENT' && newBid.publicEventResponseMode === 'APPLY_TO_ATTEND';
+        const isPublicGuarantee =
+          newBid.proposalType === 'PUBLIC_EVENT' && newBid.publicEventResponseMode === 'MINIMUM_GUARANTEE';
+        const summaryLabel = isPublicApplyFree
+          ? 'Applied to Attend ($0 No Host Cost — Walk-Up Sales)'
+          : isPublicGuarantee
+          ? `$${Number(newBid.minimumGuaranteeAmount ?? newBid.totalBidAmount ?? 0).toLocaleString()} Minimum Sales Guarantee`
+          : `$${Number(newBid.totalBidAmount || 0).toLocaleString()} proposal`;
+
         notificationService.createNotification({
           recipientId: targetRequest?.clientEmail || bidPayload.requestId,
           recipientRole: 'client',
           type: 'new_bid',
-          title: `New Proposal from ${newBid.truckName}`,
-          message: `${newBid.truckName} submitted a $${Number(newBid.totalBidAmount || 0).toLocaleString()} proposal for your event.`,
+          title: isPublicApplyFree
+            ? `${newBid.truckName} Applied to Attend Your Event`
+            : `New Proposal from ${newBid.truckName}`,
+          message: isPublicApplyFree
+            ? `${newBid.truckName} applied to attend your public event at no host cost ($0 — guests pay at the window).`
+            : isPublicGuarantee
+            ? `${newBid.truckName} submitted a ${summaryLabel} proposal (refundable deposit hold against walk-up gross sales).`
+            : `${newBid.truckName} submitted a ${summaryLabel} for your event.`,
           requestId: bidPayload.requestId,
           bidId: id,
           linkUrl: `/foodie?requestId=${bidPayload.requestId}`,
@@ -1893,8 +1996,10 @@ export const cateringService = {
           clientEmail: targetRequest?.clientEmail || '',
           clientPhone: targetRequest?.clientPhone || '',
           truckName: newBid.truckName,
-          bidTotal: Number(newBid.totalBidAmount || 0).toLocaleString(),
-          eventTitle: targetRequest?.eventType || 'Bellevue Catering Event',
+          bidTotal: isPublicApplyFree
+            ? '0 (Apply to Attend — Walk-Up Service)'
+            : `${Number(newBid.totalBidAmount || 0).toLocaleString()}${isPublicGuarantee ? ' Minimum Guarantee' : ''}`,
+          eventTitle: targetRequest?.eventType || 'Community Food Trucks Event',
           eventDate: targetRequest?.serviceStartTime?.split('T')[0] || 'Scheduled Date',
           magicLink
         }).catch(err => console.warn('Failed to send vendor bid email/sms:', err));
@@ -1986,6 +2091,53 @@ export const cateringService = {
   normalizeMenuPackagePricing(pkg: CateringMenuPackage): CateringMenuPackage {
     const savedBaseRate = Number(pkg.basePricePerPerson) || 0;
     const rawItems = Array.isArray(pkg.lineItems) ? pkg.lineItems : [];
+
+    if (pkg.packageType === 'PUBLIC_EVENT') {
+      const publicItems: CateringLineItem[] =
+        rawItems.length > 0
+          ? rawItems.map((li) => {
+              const itemPrice = Math.max(0, Number(li.price ?? li.unitPrice) || 0);
+              return {
+                ...li,
+                price: itemPrice,
+                unitPrice: itemPrice,
+              };
+            })
+          : [
+              {
+                title: pkg.packageName || 'Signature Walk-Up Entree',
+                price: savedBaseRate || 15,
+                unitPrice: savedBaseRate || 15,
+                category: 'entree',
+                description: pkg.description || 'Walk-up public event menu item',
+              },
+            ];
+      const avgPrice =
+        savedBaseRate > 0
+          ? savedBaseRate
+          : publicItems.length > 0
+          ? Number(
+              (
+                publicItems.reduce((acc, li) => acc + (Number(li.price) || 0), 0) /
+                publicItems.length
+              ).toFixed(2)
+            )
+          : 0;
+      const minGuarantee = Math.max(0, Number(pkg.minimumGuaranteeAmount) || 0);
+      const depositHold =
+        pkg.depositHoldAmount !== undefined
+          ? Math.max(0, Number(pkg.depositHoldAmount) || 0)
+          : minGuarantee;
+      return {
+        ...pkg,
+        packageType: 'PUBLIC_EVENT',
+        basePricePerPerson: avgPrice,
+        minimumGuaranteeAmount: minGuarantee,
+        depositHoldAmount: depositHold,
+        guaranteeRefundPolicy: pkg.guaranteeRefundPolicy || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS,
+        lineItems: publicItems,
+      };
+    }
 
     let normalizedItems: CateringLineItem[];
     if (rawItems.length === 0) {
@@ -2248,6 +2400,62 @@ export const cateringService = {
     selectedAddOnIds: string[];
   } {
     const headcount = Math.max(1, Number(request?.headcount || (bid as any)?.headcount) || 1);
+
+    // Public Event Proposal financials: either Apply to Attend ($0 host cost) or Minimum Sales Guarantee (deposit hold)
+    if (bid.proposalType === 'PUBLIC_EVENT' || Boolean(bid.publicEventResponseMode)) {
+      const isApplyFree = bid.publicEventResponseMode === 'APPLY_TO_ATTEND';
+      const minGuarantee = isApplyFree
+        ? 0
+        : Math.max(0, Number(bid.minimumGuaranteeAmount ?? bid.totalBidAmount) || 0);
+      const depositHold = isApplyFree
+        ? 0
+        : Math.max(0, Number(bid.depositHoldAmount ?? minGuarantee) || minGuarantee);
+      const terms = bid.guaranteeTerms || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS;
+
+      const walkUpSampleItems: CateringLineItem[] = (bid.lineItems || []).map((li) => {
+        const menuRate = Math.max(0, Number(li.unitPrice ?? li.price) || 0);
+        return {
+          ...li,
+          price: menuRate,
+          unitPrice: menuRate,
+          quantity: 0,
+          totalPrice: 0,
+          unitLabel: 'walk-up menu',
+        };
+      });
+
+      const primaryBookingLine: CateringLineItem = isApplyFree
+        ? {
+            title: 'Public Event Attendance — Walk-Up Service (No Cost to Host)',
+            price: 0,
+            unitPrice: 0,
+            quantity: 1,
+            totalPrice: 0,
+            category: 'service',
+            unitLabel: 'flat fee',
+            description: 'Guests purchase directly at the truck window; $0 host fee or minimum guarantee.',
+          }
+        : {
+            title: `Public Event Minimum Sales Guarantee ($${minGuarantee.toLocaleString()}) — Refundable Deposit Hold`,
+            price: depositHold,
+            unitPrice: depositHold,
+            quantity: 1,
+            totalPrice: depositHold,
+            category: 'service',
+            unitLabel: 'flat fee',
+            description: terms,
+          };
+
+      return {
+        lineItems: [primaryBookingLine, ...walkUpSampleItems],
+        subtotal: depositHold,
+        perPersonRate: 0,
+        headcount,
+        chosenTier: bid.packageOptions?.[0],
+        selectedAddOnIds: [],
+      };
+    }
+
     const chosenTierId = bid.selectedPackageOptionId;
     const chosenTier =
       bid.packageOptions?.find(opt => opt.id === chosenTierId) ||

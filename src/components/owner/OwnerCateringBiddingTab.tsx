@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../firebase';
-import { cateringService } from '../../services/cateringService';
+import { cateringService, isPublicEventRequest, DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS } from '../../services/cateringService';
 import { truckService } from '../../services/truckService';
 import { taxService } from '../../services/taxService';
 import { scheduleService } from '../../services/scheduleService';
@@ -258,6 +258,11 @@ export function OwnerCateringBiddingTab({
   const [packageOptions, setPackageOptions] = useState<QuotePackageOption[]>([]);
   const [activeTierId, setActiveTierId] = useState<string>('');
   const [tierPresetToAddId, setTierPresetToAddId] = useState<string>('');
+  const [publicResponseMode, setPublicResponseMode] = useState<'APPLY_TO_ATTEND' | 'MINIMUM_GUARANTEE'>('APPLY_TO_ATTEND');
+  const [publicMinGuarantee, setPublicMinGuarantee] = useState<number>(1500);
+  const [publicDepositHold, setPublicDepositHold] = useState<number>(1500);
+  const [publicGuaranteeTerms, setPublicGuaranteeTerms] = useState<string>(DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+  const [packageModalInitialFilter, setPackageModalInitialFilter] = useState<'ALL' | 'PRIVATE_CATERING' | 'PUBLIC_EVENT'>('ALL');
   const [submittingBid, setSubmittingBid] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -828,6 +833,9 @@ export function OwnerCateringBiddingTab({
 
     setActiveExistingBid(existingBidForTruck || null);
     setBidEventAddress(existingBidForTruck?.eventAddress || req.eventAddress || 'Bellevue, WA');
+    const isPubEvent = isPublicEventRequest(req);
+    const publicPkgs = truckPkgs.filter(p => p.packageType === 'PUBLIC_EVENT');
+    const privatePkgs = truckPkgs.filter(p => p.packageType !== 'PUBLIC_EVENT');
 
     if (existingBidForTruck) {
       const isExistingBidLocked = cateringService.isBidImmutable(existingBidForTruck) || req.status === 'AWARDED';
@@ -836,6 +844,23 @@ export function OwnerCateringBiddingTab({
       setProposalNotes(existingBidForTruck.proposalNotes || '');
       setDietaryCovered(existingBidForTruck.dietaryAccommodations || []);
       setOptionalAddOns(existingBidForTruck.optionalAddOns || truckExtrasAsAddOns);
+      if (isPubEvent || existingBidForTruck.proposalType === 'PUBLIC_EVENT' || existingBidForTruck.publicEventResponseMode) {
+        const hydratedMode: 'APPLY_TO_ATTEND' | 'MINIMUM_GUARANTEE' =
+          existingBidForTruck.publicEventResponseMode ||
+          (Number(existingBidForTruck.totalBidAmount) === 0 ? 'APPLY_TO_ATTEND' : 'MINIMUM_GUARANTEE');
+        const hydratedGuar =
+          Number(existingBidForTruck.minimumGuaranteeAmount ?? existingBidForTruck.totalBidAmount) || 1500;
+        const hydratedHold =
+          Number(
+            existingBidForTruck.depositHoldAmount ??
+              existingBidForTruck.minimumGuaranteeAmount ??
+              existingBidForTruck.totalBidAmount
+          ) || hydratedGuar;
+        setPublicResponseMode(hydratedMode);
+        setPublicMinGuarantee(hydratedGuar > 0 ? hydratedGuar : 1500);
+        setPublicDepositHold(hydratedHold > 0 ? hydratedHold : 1500);
+        setPublicGuaranteeTerms(existingBidForTruck.guaranteeTerms || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+      }
       if (existingBidForTruck.packageOptions && existingBidForTruck.packageOptions.length > 0) {
         const hydratedOptions = existingBidForTruck.packageOptions.map(opt =>
           isExistingBidLocked ? opt : reconcileTierWithSavedPackages(opt, truckPkgs)
@@ -864,9 +889,73 @@ export function OwnerCateringBiddingTab({
         setSelectedPackageId(hydratedTier.packageId || '');
         setLineItems(hydratedTier.lineItems.map(li => ({ ...li })));
       }
+    } else if (isPubEvent) {
+      const initTierId = `bid-tier-${Date.now()}`;
+      const firstPublicPkg = publicPkgs[0] || truckPkgs[0];
+      setPublicResponseMode('APPLY_TO_ATTEND');
+      if (firstPublicPkg) {
+        const { items: clonedItems, baseRate: computedRate } = resolveNormalizedPackageItems(firstPublicPkg);
+        const guarAmt = Number(firstPublicPkg.minimumGuaranteeAmount) || 1500;
+        const holdAmt = Number(firstPublicPkg.depositHoldAmount ?? guarAmt) || guarAmt;
+        setSelectedPackageId(firstPublicPkg.id);
+        setLineItems(clonedItems);
+        setServingsPerHour(firstPublicPkg.estimatedServingRatePerHour || 95);
+        setDepositPct(100);
+        setPublicMinGuarantee(guarAmt);
+        setPublicDepositHold(holdAmt);
+        setPublicGuaranteeTerms(firstPublicPkg.guaranteeRefundPolicy || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+        setDietaryCovered(firstPublicPkg.dietaryFlags?.length ? firstPublicPkg.dietaryFlags : (req.dietaryPreferences || []));
+        setProposalNotes(
+          `${truckObj?.name || 'Our food truck'} would love to serve at ${req.eventTitle || 'your public event'}! Attached is our walk-up event menu "${firstPublicPkg.packageName}".`
+        );
+        setOptionalAddOns([]);
+        setPackageOptions([{
+          id: initTierId,
+          packageId: firstPublicPkg.id,
+          tierName: 'Public Event Walk-Up Menu',
+          packageName: firstPublicPkg.packageName,
+          description: firstPublicPkg.description || clonedItems.map(li => li.title).join(', '),
+          basePricePerPerson: computedRate,
+          minimumGuaranteeAmount: guarAmt,
+          depositHoldAmount: holdAmt,
+          guaranteeRefundPolicy: firstPublicPkg.guaranteeRefundPolicy || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS,
+          lineItems: clonedItems,
+          optionalAddOns: [],
+          isRecommended: true,
+        }]);
+        setActiveTierId(initTierId);
+      } else {
+        setSelectedPackageId('');
+        const defaultPublicItems: CateringLineItem[] = [
+          { title: 'Signature Gourmet Entree', price: 15, unitPrice: 15, category: 'entree', description: 'Served hot at the walk-up window' },
+          { title: 'House Specialty Side', price: 6, unitPrice: 6, category: 'side', description: 'Available a la carte' },
+        ];
+        setLineItems(defaultPublicItems);
+        setServingsPerHour(95);
+        setDepositPct(100);
+        setPublicMinGuarantee(1500);
+        setPublicDepositHold(1500);
+        setPublicGuaranteeTerms(DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+        setDietaryCovered(req.dietaryPreferences || []);
+        setProposalNotes(
+          `${truckObj?.name || 'Our food truck'} is excited to serve at ${req.eventTitle || 'your public event'}! We are fully permitted, insured, and ready for high-volume walk-up service.`
+        );
+        setOptionalAddOns([]);
+        setPackageOptions([{
+          id: initTierId,
+          tierName: 'Public Event Walk-Up Menu',
+          packageName: 'Public Event Menu',
+          description: '',
+          basePricePerPerson: 15,
+          lineItems: defaultPublicItems,
+          optionalAddOns: [],
+          isRecommended: true,
+        }]);
+        setActiveTierId(initTierId);
+      }
     } else {
       const initTierId = `bid-tier-${Date.now()}`;
-      const firstSavedPkg = truckPkgs[0];
+      const firstSavedPkg = privatePkgs[0] || truckPkgs[0];
       if (firstSavedPkg) {
         const { items: clonedItems, baseRate: computedRate } = resolveNormalizedPackageItems(firstSavedPkg);
         let pkgAddOns: AddOnItem[] = [];
@@ -1014,6 +1103,37 @@ export function OwnerCateringBiddingTab({
     setServingsPerHour(selectedPkg.estimatedServingRatePerHour || 85);
     setDepositPct(selectedPkg.depositPercentage || 25);
     setDietaryCovered(selectedPkg.dietaryFlags || []);
+
+    if (activeRequestForBid && isPublicEventRequest(activeRequestForBid)) {
+      const guarAmt = Number(selectedPkg.minimumGuaranteeAmount) || publicMinGuarantee || 1500;
+      const holdAmt = Number(selectedPkg.depositHoldAmount ?? guarAmt) || guarAmt;
+      setPublicMinGuarantee(guarAmt);
+      setPublicDepositHold(holdAmt);
+      if (selectedPkg.guaranteeRefundPolicy) {
+        setPublicGuaranteeTerms(selectedPkg.guaranteeRefundPolicy);
+      }
+      setProposalNotes(
+        `Featuring our public event walk-up menu "${selectedPkg.packageName}": ${selectedPkg.description || 'Freshly prepared to order at the truck window.'}`
+      );
+      const pubTierId = activeTierId || `bid-tier-${Date.now()}`;
+      setActiveTierId(pubTierId);
+      setPackageOptions([{
+        id: pubTierId,
+        packageId: selectedPkg.id,
+        tierName: 'Public Event Walk-Up Menu',
+        packageName: selectedPkg.packageName,
+        description: selectedPkg.description || clonedItems.map(li => li.title).join(', '),
+        basePricePerPerson: computedRate,
+        minimumGuaranteeAmount: guarAmt,
+        depositHoldAmount: holdAmt,
+        guaranteeRefundPolicy: selectedPkg.guaranteeRefundPolicy || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS,
+        lineItems: clonedItems,
+        optionalAddOns: [],
+        isRecommended: true,
+      }]);
+      return;
+    }
+
     setProposalNotes(`Featuring our preset package "${selectedPkg.packageName}": ${selectedPkg.description}`);
 
     setPackageOptions(prev => {
@@ -1263,14 +1383,58 @@ export function OwnerCateringBiddingTab({
     if (isDraft) setSavingDraft(true);
     else setSubmittingBid(true);
 
-    const taxRatePct = bidTaxResolution?.combinedRatePct ?? 10.3;
-    const taxAmount = Number(((calculatedEventTotal * taxRatePct) / 100).toFixed(2));
-    const syncedOptions = packageOptions.map(opt =>
-      opt.id === activeTierId
-        ? { ...opt, lineItems, basePricePerPerson: baseLineItemsPerGuest }
-        : opt
-    );
+    const isPubEventReq = isPublicEventRequest(activeRequestForBid);
+    const isApplyFree = isPubEventReq && publicResponseMode === 'APPLY_TO_ATTEND';
+    const resolvedMinGuarantee = isPubEventReq
+      ? isApplyFree
+        ? 0
+        : Math.max(0, Number(publicMinGuarantee) || 0)
+      : undefined;
+    const resolvedDepositHold = isPubEventReq
+      ? isApplyFree
+        ? 0
+        : Math.max(0, Number(publicDepositHold) || resolvedMinGuarantee || 0)
+      : undefined;
+
+    const taxRatePct = isPubEventReq ? 0 : (bidTaxResolution?.combinedRatePct ?? 10.3);
+    const taxAmount = isPubEventReq ? 0 : Number(((calculatedEventTotal * taxRatePct) / 100).toFixed(2));
+    const syncedOptions = isPubEventReq
+      ? [{
+          id: activeTierId || `pub-tier-${Date.now()}`,
+          packageId: selectedPackageId || undefined,
+          tierName: isApplyFree
+            ? 'Apply to Attend ($0 Host Cost)'
+            : `Minimum Sales Guarantee ($${(resolvedMinGuarantee || 0).toLocaleString()})`,
+          packageName:
+            packages.find(p => p.id === selectedPackageId)?.packageName ||
+            packageOptions[0]?.packageName ||
+            'Public Event Walk-Up Menu',
+          description: isApplyFree
+            ? 'Walk-up window service at no cost to event host ($0). Guests pay individually at the window.'
+            : (publicGuaranteeTerms.trim() || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS),
+          basePricePerPerson: 0,
+          minimumGuaranteeAmount: resolvedMinGuarantee,
+          depositHoldAmount: resolvedDepositHold,
+          guaranteeRefundPolicy: publicGuaranteeTerms.trim() || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS,
+          lineItems,
+          optionalAddOns: [],
+          isRecommended: true,
+        }]
+      : packageOptions.map(opt =>
+          opt.id === activeTierId
+            ? { ...opt, lineItems, basePricePerPerson: baseLineItemsPerGuest }
+            : opt
+        );
     const defaultTier = syncedOptions.find(opt => opt.isRecommended) || syncedOptions[0];
+    const finalBidTotal = isPubEventReq ? (resolvedMinGuarantee || 0) : calculatedEventTotal;
+    const finalPerGuestRate = isPubEventReq ? 0 : perGuestTotal;
+    const finalDepositPct = isPubEventReq
+      ? isApplyFree
+        ? 0
+        : resolvedMinGuarantee && resolvedMinGuarantee > 0
+        ? Math.min(100, Math.max(10, Math.round(((resolvedDepositHold || 0) / resolvedMinGuarantee) * 100)))
+        : 100
+      : depositPct;
 
     try {
       await cateringService.submitOrUpdateBid({
@@ -1282,16 +1446,27 @@ export function OwnerCateringBiddingTab({
         vendorRating: 4.9,
         vendorLogo: truck.logo || truck.image || 'https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=150&auto=format&fit=crop&q=80',
         eventAddress: bidEventAddress.trim() || activeRequestForBid.eventAddress,
-        totalBidAmount: calculatedEventTotal,
-        perPersonRate: perGuestTotal,
+        proposalType: isPubEventReq ? 'PUBLIC_EVENT' : 'PRIVATE_CATERING',
+        ...(isPubEventReq
+          ? {
+              publicEventResponseMode: publicResponseMode,
+              minimumGuaranteeAmount: resolvedMinGuarantee,
+              depositHoldAmount: resolvedDepositHold,
+              guaranteeTerms: isApplyFree
+                ? 'Apply to Attend at no cost to host ($0). Guests purchase directly at the food truck window.'
+                : (publicGuaranteeTerms.trim() || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS),
+            }
+          : {}),
+        totalBidAmount: finalBidTotal,
+        perPersonRate: finalPerGuestRate,
         taxRatePct,
         taxAmount,
         taxJurisdictionName: bidTaxResolution?.jurisdictionName,
         taxJurisdictionCode: bidTaxResolution?.taxCode,
-        depositRequiredPct: depositPct,
+        depositRequiredPct: finalDepositPct,
         servingsPerHourRate: servingsPerHour,
         lineItems: defaultTier?.lineItems || lineItems,
-        optionalAddOns,
+        optionalAddOns: isPubEventReq ? [] : optionalAddOns,
         packageOptions: syncedOptions,
         selectedPackageOptionId: defaultTier?.id,
         selectedPackageTierName: defaultTier?.tierName,
@@ -5337,7 +5512,19 @@ export function OwnerCateringBiddingTab({
                         }`}
                       >
                         <span>
-                          {req.status === 'cancellation_pending' ? 'Review Cancel Desk' : isAwarded ? 'Review Contract' : isSubmitted ? 'Edit Submitted Bid' : isDraft ? 'Resume Draft' : 'Build Proposal'}
+                          {req.status === 'cancellation_pending'
+                            ? 'Review Cancel Desk'
+                            : isAwarded
+                            ? 'Review Contract'
+                            : isSubmitted
+                            ? isPublicEventRequest(req)
+                              ? 'Edit Public Event Response'
+                              : 'Edit Submitted Bid'
+                            : isDraft
+                            ? 'Resume Draft'
+                            : isPublicEventRequest(req)
+                            ? 'Respond to Public Event'
+                            : 'Build Proposal'}
                         </span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </button>
@@ -5392,28 +5579,56 @@ export function OwnerCateringBiddingTab({
       )}
 
       {/* Proposal Editor Modal */}
-      {activeRequestForBid && (
+      {activeRequestForBid && (() => {
+        const isPublicProposalModal = isPublicEventRequest(activeRequestForBid);
+        const publicEventMenus = packages.filter(p => p.packageType === 'PUBLIC_EVENT');
+        const sortedPublicDropdownPkgs = [
+          ...publicEventMenus,
+          ...packages.filter(p => p.packageType !== 'PUBLIC_EVENT'),
+        ];
+
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-neutral-900/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden">
           <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl border border-neutral-200">
             {/* Pinned Compact Header */}
-            <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 border-b border-neutral-100 bg-white">
+            <div className={`shrink-0 flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 border-b ${
+              isPublicProposalModal ? 'bg-emerald-950 text-white border-emerald-900' : 'bg-white border-neutral-100'
+            }`}>
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 bg-amber-500/10 text-amber-600 rounded-xl shrink-0">
+                <div className={`p-2 rounded-xl shrink-0 ${
+                  isPublicProposalModal ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/10 text-amber-600'
+                }`}>
                   <Utensils className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-neutral-900 font-serif leading-tight truncate">
-                    {isBidLocked ? 'Review Finalized Contract' : 'Craft Catering Proposal'}
-                  </h3>
-                  <p className="text-[11px] text-neutral-500 truncate">
-                    {activeRequestForBid.eventTitle || (activeRequestForBid.eventType === 'private_catering' ? 'Private Catering RFP' : activeRequestForBid.eventType)} • {activeRequestForBid.headcount} Guests • Target Budget: ${activeRequestForBid.budgetType === 'PER_PERSON' ? `${activeRequestForBid.budgetAmount}/guest` : `$${activeRequestForBid.budgetAmount}`}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className={`text-base sm:text-lg font-bold font-serif leading-tight truncate ${
+                      isPublicProposalModal ? 'text-white' : 'text-neutral-900'
+                    }`}>
+                      {isBidLocked
+                        ? 'Review Finalized Contract'
+                        : isPublicProposalModal
+                        ? 'Public Event Proposal Window'
+                        : 'Craft Catering Proposal'}
+                    </h3>
+                    {isPublicProposalModal && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-neutral-950 text-[10px] font-black uppercase tracking-wider">
+                        Public Event RFP
+                      </span>
+                    )}
+                  </div>
+                  <p className={`text-[11px] truncate ${isPublicProposalModal ? 'text-emerald-200/80' : 'text-neutral-500'}`}>
+                    {activeRequestForBid.eventTitle || (isPublicProposalModal ? 'Public Community Event' : 'Private Catering RFP')} • {activeRequestForBid.headcount} {isPublicProposalModal ? 'Expected Attendees' : 'Guests'}
+                    {!isPublicProposalModal && ` • Target Budget: $${activeRequestForBid.budgetType === 'PER_PERSON' ? `${activeRequestForBid.budgetAmount}/guest` : `${activeRequestForBid.budgetAmount}`}`}
                   </p>
                 </div>
               </div>
 
               <button
                 onClick={() => setActiveRequestForBid(null)}
-                className="p-1.5 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-lg shrink-0 cursor-pointer"
+                className={`p-1.5 rounded-lg shrink-0 cursor-pointer ${
+                  isPublicProposalModal ? 'text-emerald-200 hover:text-white hover:bg-emerald-900' : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100'
+                }`}
                 aria-label="Close proposal modal"
               >
                 <X className="h-5 w-5" />
@@ -5498,15 +5713,420 @@ export function OwnerCateringBiddingTab({
 
                 <button
                   type="button"
-                  onClick={() => setShowPackageCRUDModal(true)}
-                  className="px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-amber-400 border border-amber-400/30 rounded-lg text-[11px] font-bold transition-colors shrink-0 cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-center"
+                  onClick={() => {
+                    setPackageModalInitialFilter(isPublicProposalModal ? 'PUBLIC_EVENT' : 'ALL');
+                    setShowPackageCRUDModal(true);
+                  }}
+                  className={`px-2.5 py-1.5 bg-neutral-800 hover:bg-neutral-700 border rounded-lg text-[11px] font-bold transition-colors shrink-0 cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-center ${
+                    isPublicProposalModal
+                      ? 'text-emerald-400 border-emerald-400/30'
+                      : 'text-amber-400 border-amber-400/30'
+                  }`}
                 >
                   <Package className="w-3.5 h-3.5" />
-                  <span>Modify Truck Packages ({packages.length})</span>
+                  <span>
+                    {isPublicProposalModal
+                      ? `Manage Public Event Menus (${publicEventMenus.length})`
+                      : `Modify Truck Packages (${packages.length})`}
+                  </span>
                 </button>
               </div>
 
-              {/* Compact 2-Column Workspace so all sections fit comfortably on screen */}
+              {isPublicProposalModal ? (
+                /* ============================================================= */
+                /* DEDICATED PUBLIC EVENT PROPOSAL WINDOW                        */
+                /* ============================================================= */
+                <div className="space-y-3.5">
+                  {/* Step 1: Response Mode Selector (Apply Free vs Minimum Sales Guarantee) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      disabled={isBidLocked}
+                      onClick={() => setPublicResponseMode('APPLY_TO_ATTEND')}
+                      className={`p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer disabled:opacity-70 ${
+                        publicResponseMode === 'APPLY_TO_ATTEND'
+                          ? 'border-emerald-500 bg-emerald-50/80 ring-2 ring-emerald-400/30 shadow-xs'
+                          : 'border-neutral-200 bg-white hover:border-emerald-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-900">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>Apply to Attend — No Cost ($0)</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+                          $0 Host Fee
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed">
+                        Apply to attend this public event at <strong>no cost to the organizer</strong>. Attendees purchase food &amp; drinks directly at your walk-up window.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBidLocked}
+                      onClick={() => setPublicResponseMode('MINIMUM_GUARANTEE')}
+                      className={`p-3.5 rounded-xl border-2 text-left transition-all cursor-pointer disabled:opacity-70 ${
+                        publicResponseMode === 'MINIMUM_GUARANTEE'
+                          ? 'border-amber-500 bg-amber-50/80 ring-2 ring-amber-400/30 shadow-xs'
+                          : 'border-neutral-200 bg-white hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-950">
+                          <ShieldCheck className="w-4 h-4 text-amber-600" />
+                          <span>Minimum Sales Guarantee Package</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 text-[10px] font-black">
+                          Deposit Hold
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-600 mt-1.5 leading-relaxed">
+                        Collect a <strong>refundable deposit hold</strong> upfront, and refund gross walk-up sales up to the minimum guarantee collected (excluding sales tax, tips &amp; merchant fees).
+                      </p>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                    {/* Left Column: Public Event Menu & Guarantee Configuration */}
+                    <div className="lg:col-span-7 space-y-3 min-w-0">
+                      {/* Saved Public Event Menu Picker */}
+                      <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-[11px] font-bold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+                            <Package className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Select Public Event Menu Package</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPackageModalInitialFilter('PUBLIC_EVENT');
+                              setShowPackageCRUDModal(true);
+                            }}
+                            className="px-2.5 py-1 bg-white border border-emerald-300 text-[11px] text-emerald-900 font-bold rounded-lg hover:bg-emerald-100 cursor-pointer"
+                          >
+                            + Create / Edit Public Event Menus
+                          </button>
+                        </div>
+
+                        <select
+                          disabled={isBidLocked}
+                          value={selectedPackageId}
+                          onChange={(e) => handleApplyPackagePreset(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-lg text-xs font-bold text-neutral-900 cursor-pointer"
+                        >
+                          <option value="">
+                            {publicEventMenus.length > 0
+                              ? `-- Choose Saved Public Event Menu (${publicEventMenus.length} Public / ${packages.length} Total) --`
+                              : `-- Choose Saved Menu (${packages.length}) or Create a Public Event Menu --`}
+                          </option>
+                          {sortedPublicDropdownPkgs.map((pkg) => {
+                            const isPub = pkg.packageType === 'PUBLIC_EVENT';
+                            const labelPrice = isPub
+                              ? `$${Number(pkg.minimumGuaranteeAmount || 0).toLocaleString()} Min. Guarantee`
+                              : `$${pkg.basePricePerPerson}/guest`;
+                            return (
+                              <option key={pkg.id} value={pkg.id}>
+                                {isPub ? '🎪 [Public Event] ' : '🍽️ [Catering] '}
+                                {pkg.packageName} ({labelPrice})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+
+                      {/* Minimum Sales Guarantee & Deposit Hold Panel (shown when MINIMUM_GUARANTEE selected) */}
+                      {publicResponseMode === 'MINIMUM_GUARANTEE' && (
+                        <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                              <DollarSign className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Minimum Guarantee &amp; Refundable Deposit Hold</span>
+                            </h4>
+                            {!isBidLocked && (
+                              <button
+                                type="button"
+                                onClick={() => setPublicDepositHold(publicMinGuarantee)}
+                                className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded text-[10px] font-black cursor-pointer"
+                              >
+                                Match Deposit Hold = 100% Guarantee
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-[10px] font-bold text-amber-950 uppercase mb-1">
+                                Minimum Sales Guarantee ($)
+                              </label>
+                              <div className="relative">
+                                <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-neutral-400" />
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={50}
+                                  disabled={isBidLocked}
+                                  value={publicMinGuarantee}
+                                  onChange={(e) => {
+                                    const nextGuar = Math.max(0, Number(e.target.value) || 0);
+                                    const wasMatched = publicDepositHold === publicMinGuarantee;
+                                    setPublicMinGuarantee(nextGuar);
+                                    if (wasMatched) setPublicDepositHold(nextGuar);
+                                  }}
+                                  className="w-full pl-7 pr-3 py-1.5 bg-white border border-amber-300 rounded-lg text-sm font-black text-neutral-900 font-mono"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-[10px] font-bold text-amber-950 uppercase mb-1">
+                                Upfront Deposit Hold Collected ($)
+                              </label>
+                              <div className="relative">
+                                <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-neutral-400" />
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step={50}
+                                  disabled={isBidLocked}
+                                  value={publicDepositHold}
+                                  onChange={(e) => setPublicDepositHold(Math.max(0, Number(e.target.value) || 0))}
+                                  className="w-full pl-7 pr-3 py-1.5 bg-white border border-amber-300 rounded-lg text-sm font-black text-neutral-900 font-mono"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-amber-950 uppercase mb-1">
+                              Deposit Hold &amp; Gross Sales Refund Terms (Shown to Host)
+                            </label>
+                            <textarea
+                              rows={2}
+                              disabled={isBidLocked}
+                              value={publicGuaranteeTerms}
+                              onChange={(e) => setPublicGuaranteeTerms(e.target.value)}
+                              className="w-full p-2 bg-white border border-amber-200 rounded-lg text-xs text-neutral-800 resize-none"
+                            />
+                            <p className="text-[10px] text-amber-900 mt-1 font-semibold">
+                              Gross walk-up sales are refunded back to the host up to the minimum guarantee collected — excluding sales tax, tips, and merchant fees.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Public Event Walk-Up Menu Items (For Host Review) */}
+                      <div className="space-y-2 p-3 bg-white border border-neutral-200 rounded-xl">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-800 block">
+                              Public Event Walk-Up Menu (Shown to Host)
+                            </span>
+                            <span className="text-[10px] text-neutral-500">
+                              Menu items and walk-up window prices attendees will see on-site.
+                            </span>
+                          </div>
+                          {!isBidLocked && (
+                            <button
+                              type="button"
+                              onClick={handleAddLineItem}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>Add Menu Dish</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
+                          {lineItems.length === 0 ? (
+                            <div className="p-3 text-center bg-neutral-50 border border-dashed border-neutral-300 rounded-xl space-y-1">
+                              <p className="text-xs font-bold text-neutral-700">No Walk-Up Menu Items Added Yet</p>
+                              <p className="text-[11px] text-neutral-500">
+                                Select a saved Public Event Menu above or click <strong className="text-emerald-700">+ Add Menu Dish</strong>.
+                              </p>
+                            </div>
+                          ) : (
+                            lineItems.map((item, idx) => (
+                              <div key={idx} className="p-2 bg-neutral-50 rounded-xl border border-neutral-200 space-y-1.5">
+                                <div className="flex items-center gap-1.5">
+                                  <select
+                                    disabled={isBidLocked}
+                                    value={item.category || 'entree'}
+                                    onChange={(e) => handleUpdateLineItem(idx, 'category', e.target.value)}
+                                    className="w-20 bg-white border border-neutral-300 rounded-md px-1.5 py-1 text-[11px] font-medium disabled:opacity-60"
+                                  >
+                                    <option value="entree">Entree</option>
+                                    <option value="side">Side</option>
+                                    <option value="drink">Drink</option>
+                                    <option value="dessert">Dessert</option>
+                                  </select>
+
+                                  <input
+                                    type="text"
+                                    required
+                                    disabled={isBidLocked}
+                                    placeholder="Menu Dish Title (e.g. Grilled Smoked Gouda Sandwich)"
+                                    value={item.title}
+                                    onChange={(e) => handleUpdateLineItem(idx, 'title', e.target.value)}
+                                    className="flex-1 min-w-0 bg-white border border-neutral-300 rounded-md px-2 py-1 text-xs text-neutral-800 font-medium disabled:opacity-60"
+                                  />
+
+                                  <div className="relative w-20 shrink-0">
+                                    <span className="absolute left-2 top-1 text-[11px] text-neutral-400">$</span>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      step="any"
+                                      disabled={isBidLocked}
+                                      value={item.price === 0 ? '' : item.price}
+                                      onChange={(e) => {
+                                        const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                                        handleUpdateLineItem(idx, 'price', isNaN(val) ? 0 : val);
+                                      }}
+                                      placeholder="15.00"
+                                      className="w-full pl-5 pr-1.5 py-1 bg-white border border-neutral-300 rounded-md text-xs font-bold text-neutral-800 disabled:opacity-60"
+                                    />
+                                  </div>
+
+                                  {!isBidLocked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveLineItem(idx)}
+                                      className="p-1 text-rose-500 hover:text-rose-700 cursor-pointer shrink-0"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+
+                                <input
+                                  type="text"
+                                  disabled={isBidLocked}
+                                  placeholder="Ingredients, dietary options, or walk-up serving note..."
+                                  value={item.description || ''}
+                                  onChange={(e) => handleUpdateLineItem(idx, 'description', e.target.value)}
+                                  className="w-full bg-white border border-neutral-200 rounded-md px-2 py-0.5 text-[11px] text-neutral-600 disabled:opacity-60"
+                                />
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Column: Host Proposal Summary, Throughput & Notes */}
+                    <div className="lg:col-span-5 space-y-3 min-w-0">
+                      {/* Live Host View Financial Summary Card */}
+                      <div className="p-4 bg-neutral-900 text-white rounded-xl space-y-3 border border-neutral-800">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            {publicResponseMode === 'APPLY_TO_ATTEND'
+                              ? 'Walk-Up Application • No Cost'
+                              : 'Minimum Sales Guarantee'}
+                          </span>
+                          <span className="text-[11px] text-neutral-400">
+                            {activeRequestForBid.headcount} Est. Attendees
+                          </span>
+                        </div>
+
+                        {publicResponseMode === 'APPLY_TO_ATTEND' ? (
+                          <div className="space-y-1.5">
+                            <div className="text-2xl font-black font-mono text-emerald-400">
+                              $0.00 <span className="text-xs font-semibold text-neutral-300">Cost to Event Host</span>
+                            </div>
+                            <p className="text-xs text-neutral-300 leading-relaxed">
+                              No deposit hold and no minimum guarantee. Guests pay individually at the window during the event.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <div>
+                                <span className="text-[10px] font-bold text-amber-400 uppercase block">
+                                  Minimum Guarantee
+                                </span>
+                                <div className="text-2xl font-black font-mono text-amber-400">
+                                  ${Number(publicMinGuarantee || 0).toLocaleString()}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-[10px] font-bold text-emerald-400 uppercase block">
+                                  Deposit Hold Collected
+                                </span>
+                                <div className="text-xl font-black font-mono text-white">
+                                  ${Number(publicDepositHold || 0).toLocaleString()}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="p-2.5 bg-neutral-800/90 rounded-lg border border-neutral-700 text-[11px] text-neutral-200 space-y-1 leading-relaxed">
+                              <p className="font-bold text-emerald-300">How the Deposit Hold &amp; Refund Works:</p>
+                              <p>
+                                • Host places a <strong>${Number(publicDepositHold || 0).toLocaleString()}</strong> deposit hold to secure the truck.
+                              </p>
+                              <p>
+                                • Walk-up <strong>gross food &amp; beverage sales</strong> are refunded back to the host dollar-for-dollar up to <strong>${Number(publicMinGuarantee || 0).toLocaleString()}</strong>.
+                              </p>
+                              <p className="text-amber-300 font-semibold">
+                                • Excludes sales tax, tips, and merchant processing fees.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Event Location & Serving Throughput */}
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                            Event Venue / Street Location
+                          </label>
+                          <input
+                            type="text"
+                            disabled={isBidLocked}
+                            value={bidEventAddress}
+                            onChange={(e) => setBidEventAddress(e.target.value)}
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                            Walk-Up Window Speed (Guests / Hour)
+                          </label>
+                          <input
+                            type="number"
+                            min={30}
+                            max={400}
+                            disabled={isBidLocked}
+                            value={servingsPerHour}
+                            onChange={(e) => setServingsPerHour(parseInt(e.target.value) || 90)}
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Pitch & Setup Requirements */}
+                      <div>
+                        <label className="block text-[10px] font-bold text-neutral-700 uppercase tracking-wider mb-1">
+                          Message, Truck Dimensions &amp; Setup Notes to Organizer
+                        </label>
+                        <textarea
+                          rows={4}
+                          disabled={isBidLocked}
+                          value={proposalNotes}
+                          onChange={(e) => setProposalNotes(e.target.value)}
+                          placeholder="Share your truck footprint, generator/power setup, arrival window, and why guests love your menu..."
+                          className="w-full bg-neutral-50 border border-neutral-300 rounded-lg p-2.5 text-xs text-neutral-800 disabled:opacity-60 resize-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+              /* Compact 2-Column Workspace so all sections fit comfortably on screen */
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                 {/* Left Column: Package Tiers, Line Items & Add-Ons */}
                 <div className="lg:col-span-7 space-y-3 min-w-0">
@@ -5540,13 +6160,16 @@ export function OwnerCateringBiddingTab({
                             ))}
                             <option value="__CUSTOM__">+ Create Custom Named Tier</option>
                           </select>
-                          <button
-                            type="button"
-                            onClick={() => setShowPackageCRUDModal(true)}
-                            className="px-2 py-1 bg-white border border-amber-300 text-[11px] text-amber-900 font-bold rounded-lg hover:bg-amber-100 cursor-pointer"
-                          >
-                            Manage Packages
-                          </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPackageModalInitialFilter('PRIVATE_CATERING');
+                          setShowPackageCRUDModal(true);
+                        }}
+                        className="px-2 py-1 bg-white border border-amber-300 text-[11px] text-amber-900 font-bold rounded-lg hover:bg-amber-100 cursor-pointer"
+                      >
+                        Manage Packages
+                      </button>
                         </div>
                       </div>
 
@@ -5983,6 +6606,7 @@ export function OwnerCateringBiddingTab({
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Pinned Footer */}
@@ -6011,17 +6635,28 @@ export function OwnerCateringBiddingTab({
                     type="button"
                     disabled={submittingBid || savingDraft}
                     onClick={() => handleSaveBid(false)}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-black shadow-sm transition-all disabled:opacity-50 active:scale-95 cursor-pointer ${
+                      isPublicProposalModal && publicResponseMode === 'APPLY_TO_ATTEND'
+                        ? 'bg-emerald-500 hover:bg-emerald-400 text-neutral-950'
+                        : 'bg-amber-500 hover:bg-amber-400 text-neutral-950'
+                    }`}
                   >
                     {submittingBid ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    <span>Submit Official Proposal</span>
+                    <span>
+                      {isPublicProposalModal
+                        ? publicResponseMode === 'APPLY_TO_ATTEND'
+                          ? 'Submit Application to Attend ($0)'
+                          : `Submit $${Number(publicMinGuarantee || 0).toLocaleString()} Minimum Guarantee`
+                        : 'Submit Official Proposal'}
+                    </span>
                   </button>
                 </div>
               )}
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Dedicated RFP Inquiry Clarifying Questions Modal */}
       {inquiryModalRequest && (
@@ -6061,6 +6696,7 @@ export function OwnerCateringBiddingTab({
       {showPackageCRUDModal && (
         <SavedPackagesCRUDManager
           isOpen={showPackageCRUDModal}
+          initialPackageTypeFilter={packageModalInitialFilter}
           onClose={() => {
             setShowPackageCRUDModal(false);
             loadData(selectedTruckId || currentTruckId);
@@ -6091,6 +6727,15 @@ export function OwnerCateringBiddingTab({
             setServingsPerHour(normalized.estimatedServingRatePerHour || 85);
             setDepositPct(normalized.depositPercentage || 25);
             setDietaryCovered(normalized.dietaryFlags || []);
+            if (isPublicEventRequest(activeRequestForBid) || normalized.packageType === 'PUBLIC_EVENT') {
+              const guarAmt = Number(normalized.minimumGuaranteeAmount) || publicMinGuarantee || 1500;
+              const holdAmt = Number(normalized.depositHoldAmount ?? guarAmt) || guarAmt;
+              setPublicMinGuarantee(guarAmt);
+              setPublicDepositHold(holdAmt);
+              if (normalized.guaranteeRefundPolicy) {
+                setPublicGuaranteeTerms(normalized.guaranteeRefundPolicy);
+              }
+            }
             setPackageOptions(prev => prev.map(opt => opt.id === activeTierId ? {
               ...opt,
               packageId: normalized.id,

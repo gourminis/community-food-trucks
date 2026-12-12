@@ -26,7 +26,7 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { db, auth, useAuth, markSessionEstablished } from '../firebase';
-import { cateringService, isBidAcceptedOrAwarded } from '../services/cateringService';
+import { cateringService, isBidAcceptedOrAwarded, DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS } from '../services/cateringService';
 import { CateringRequest, CateringBid, CateringInvoice, CateringChangeOrder } from '../types';
 import { CateringInvoiceModal } from '../components/catering/CateringInvoiceModal';
 import { RfpClientLiveChatDrawer } from '../components/catering/RfpClientLiveChatDrawer';
@@ -653,8 +653,29 @@ export function ClientEventVault() {
           ]
       : (bid.lineItems || []).filter((li) => !li.isUpgrade && li.category !== 'upgrade');
 
+    const isPublicBid =
+      bid.proposalType === 'PUBLIC_EVENT' || Boolean(bid.publicEventResponseMode);
+    const isApplyToAttend =
+      isPublicBid &&
+      (bid.publicEventResponseMode === 'APPLY_TO_ATTEND' ||
+        (bid.publicEventResponseMode !== 'MINIMUM_GUARANTEE' && Number(bid.totalBidAmount) === 0));
+    const minGuarantee = isPublicBid
+      ? isApplyToAttend
+        ? 0
+        : Math.max(0, Number(bid.minimumGuaranteeAmount ?? bid.totalBidAmount) || 0)
+      : 0;
+    const depositHold = isPublicBid
+      ? isApplyToAttend
+        ? 0
+        : Math.max(0, Number(bid.depositHoldAmount ?? minGuarantee) || minGuarantee)
+      : 0;
+    const guaranteeTerms =
+      bid.guaranteeTerms || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS;
+
     let tierBaseTotal = Number(bid.totalBidAmount) || 0;
-    if (activeTier) {
+    if (isPublicBid) {
+      tierBaseTotal = minGuarantee;
+    } else if (activeTier) {
       const tierItemsSum =
         activeTier.lineItems && activeTier.lineItems.length > 0
           ? activeTier.lineItems.reduce((sum, li) => {
@@ -685,15 +706,17 @@ export function ClientEventVault() {
 
     const isAlreadyAwarded =
       isBidLocked || isBidAcceptedOrAwarded(bid.status) || request?.awardedBidId === bid.id;
-    const liveTotalBidAmount =
-      isAlreadyAwarded && !hasInteractiveCustomization
-        ? Number(bid.totalBidAmount) || Math.round((tierBaseTotal + upsellsTotal) * 100) / 100
-        : Math.round((tierBaseTotal + upsellsTotal) * 100) / 100;
+    const liveTotalBidAmount = isPublicBid
+      ? minGuarantee
+      : isAlreadyAwarded && !hasInteractiveCustomization
+      ? Number(bid.totalBidAmount) || Math.round((tierBaseTotal + upsellsTotal) * 100) / 100
+      : Math.round((tierBaseTotal + upsellsTotal) * 100) / 100;
 
-    const livePerPersonRate =
-      headcount > 0
-        ? Math.round((liveTotalBidAmount / headcount) * 100) / 100
-        : Number(bid.perPersonRate) || 0;
+    const livePerPersonRate = isPublicBid
+      ? 0
+      : headcount > 0
+      ? Math.round((liveTotalBidAmount / headcount) * 100) / 100
+      : Number(bid.perPersonRate) || 0;
 
     // Synthesize full line items with explicit upgrade breakdown for Quote Summary / Invoice preview
     const upgradeLineItems = chosenUpsells.map((addon) => {
@@ -744,6 +767,11 @@ export function ClientEventVault() {
       upsellsTotal,
       liveTotalBidAmount,
       livePerPersonRate,
+      isPublicBid,
+      isApplyToAttend,
+      minGuarantee,
+      depositHold,
+      guaranteeTerms,
       effectiveBid
     };
   };
@@ -2608,13 +2636,23 @@ export function ClientEventVault() {
                           return (
                             <td key={`total-${bid.id}`} className="p-3.5 tabular-nums">
                               <div className="text-base font-black text-slate-900 dark:text-white">
-                                ${liveFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {liveFin.isPublicBid && liveFin.isApplyToAttend
+                                  ? '$0.00 (Free to Host)'
+                                  : `$${liveFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                               </div>
-                              {isLowest && (
+                              {liveFin.isPublicBid ? (
+                                <span className={`inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded mt-0.5 ${
+                                  liveFin.isApplyToAttend
+                                    ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60'
+                                    : 'text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60'
+                                }`}>
+                                  {liveFin.isApplyToAttend ? 'Apply to Attend' : 'Min. Sales Guarantee'}
+                                </span>
+                              ) : isLowest ? (
                                 <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded mt-0.5">
                                   Lowest Rate
                                 </span>
-                              )}
+                              ) : null}
                             </td>
                           );
                         })}
@@ -2623,18 +2661,42 @@ export function ClientEventVault() {
                       {/* Per-Guest Rate Row */}
                       <tr>
                         <td className="p-3.5 font-bold text-slate-700 dark:text-slate-300 sticky left-0 bg-white dark:bg-slate-900 z-10">
-                          Per-Guest Rate
+                          Pricing Model
                         </td>
                         {bids.map((bid) => {
                           const liveFin = getBidLiveFinancials(bid);
                           return (
                             <td key={`rate-${bid.id}`} className="p-3.5 tabular-nums">
-                              <span className="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">
-                                ${liveFin.livePerPersonRate.toFixed(2)} / guest
-                              </span>
-                              <span className="text-[10px] text-slate-400 block mt-0.5">
-                                calculated for {liveFin.headcount} attendees
-                              </span>
+                              {liveFin.isPublicBid ? (
+                                liveFin.isApplyToAttend ? (
+                                  <>
+                                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">
+                                      Walk-Up Window ($0 Host Fee)
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                                      Guests pay individually at window
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="font-extrabold text-amber-600 dark:text-amber-400 text-sm">
+                                      ${liveFin.depositHold.toLocaleString()} Deposit Hold
+                                    </span>
+                                    <span className="text-[10px] text-slate-400 block mt-0.5">
+                                      Gross sales refunded up to ${liveFin.minGuarantee.toLocaleString()}
+                                    </span>
+                                  </>
+                                )
+                              ) : (
+                                <>
+                                  <span className="font-extrabold text-indigo-600 dark:text-indigo-400 text-sm">
+                                    ${liveFin.livePerPersonRate.toFixed(2)} / guest
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block mt-0.5">
+                                    calculated for {liveFin.headcount} attendees
+                                  </span>
+                                </>
+                              )}
                             </td>
                           );
                         })}
@@ -2931,10 +2993,20 @@ export function ClientEventVault() {
 
                             <div className="text-right shrink-0 tabular-nums">
                               <span className={`text-[10px] uppercase font-bold block tracking-wider ${
-                                isSelected && isEventCancelled ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                                isSelected && isEventCancelled
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : liveFin.isPublicBid && liveFin.isApplyToAttend
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : liveFin.isPublicBid
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-400'
                               }`}>
                                 {isSelected && isEventCancelled
                                   ? 'Cancelled Contract Total'
+                                  : liveFin.isPublicBid
+                                  ? liveFin.isApplyToAttend
+                                    ? 'Apply to Attend'
+                                    : 'Minimum Sales Guarantee'
                                   : isSelected
                                   ? 'Locked Contract Total'
                                   : liveFin.chosenUpsells.length > 0
@@ -2944,15 +3016,29 @@ export function ClientEventVault() {
                               <div className={`text-2xl font-black ${
                                 isSelected && isEventCancelled
                                   ? 'text-slate-400 dark:text-slate-500 line-through'
+                                  : liveFin.isPublicBid && liveFin.isApplyToAttend
+                                  ? 'text-emerald-600 dark:text-emerald-400'
                                   : 'text-slate-900 dark:text-white'
                               }`}>
-                                ${liveFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {liveFin.isPublicBid && liveFin.isApplyToAttend
+                                  ? '$0.00'
+                                  : `$${liveFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                               </div>
                               {isSelected && isEventCancelled ? (
                                 <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400 block">
                                   {isEventCancelledWithFee && cancellationPenaltyFee > 0
                                     ? `Cancellation Fee: $${cancellationPenaltyFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                                     : 'Cancelled — $0.00 Due'}
+                                </span>
+                              ) : liveFin.isPublicBid ? (
+                                <span className={`text-xs font-bold block ${
+                                  liveFin.isApplyToAttend
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-amber-600 dark:text-amber-400'
+                                }`}>
+                                  {liveFin.isApplyToAttend
+                                    ? 'No Cost to Host • Walk-Up Sales'
+                                    : `Deposit Hold: $${liveFin.depositHold.toLocaleString()}`}
                                 </span>
                               ) : (
                                 <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 block">
@@ -3025,8 +3111,36 @@ export function ClientEventVault() {
                             </div>
                           )}
 
-                          {/* Multi-Package Tier Selector (Unchosen tiers hidden once awarded) */}
-                          {visiblePackageOptions.length > 0 && (
+                          {/* Public Event Terms Banner (Apply to Attend $0 vs Minimum Sales Guarantee Deposit Hold) */}
+                          {liveFin.isPublicBid && (
+                            <div
+                              className={`p-4 rounded-2xl border space-y-1.5 text-xs ${
+                                liveFin.isApplyToAttend
+                                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80 text-emerald-950 dark:text-emerald-200'
+                                  : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/80 text-amber-950 dark:text-amber-200'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <span className="font-black uppercase tracking-wider text-[11px]">
+                                  {liveFin.isApplyToAttend
+                                    ? '🎪 Public Event Application — No Cost to Host ($0)'
+                                    : `🎪 Minimum Sales Guarantee — $${liveFin.depositHold.toLocaleString()} Refundable Deposit Hold`}
+                                </span>
+                              </div>
+                              {liveFin.isApplyToAttend ? (
+                                <p className="leading-relaxed text-[11px]">
+                                  This food truck is applying to attend your public event at <strong>zero cost to you ($0)</strong>. Event attendees purchase food &amp; drinks directly at the walk-up window.
+                                </p>
+                              ) : (
+                                <p className="leading-relaxed text-[11px]">
+                                  {liveFin.guaranteeTerms}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Multi-Package Tier Selector (Unchosen tiers hidden once awarded; hidden for Public Event bids) */}
+                          {!liveFin.isPublicBid && visiblePackageOptions.length > 0 && (
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
@@ -3135,7 +3249,9 @@ export function ClientEventVault() {
                           {/* Line Items Breakdown Table */}
                           <div className="space-y-2">
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
-                              Included Menu & Services ({liveFin.baseLineItems.length + liveFin.includedAddOns.length} Items)
+                              {liveFin.isPublicBid
+                                ? `Public Event Walk-Up Menu & Window Prices (${liveFin.baseLineItems.length} Dishes)`
+                                : `Included Menu & Services (${liveFin.baseLineItems.length + liveFin.includedAddOns.length} Items)`}
                             </span>
 
                             <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-100 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/40 dark:bg-slate-800/30">
@@ -3153,7 +3269,9 @@ export function ClientEventVault() {
                                     <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{item.description}</div>
                                   </div>
                                   <span className="font-bold text-slate-800 dark:text-slate-200 shrink-0 tabular-nums">
-                                    ${Number(item.price || 0).toFixed(2)}/guest
+                                    {liveFin.isPublicBid
+                                      ? `$${Number(item.price || 0).toFixed(2)}`
+                                      : `$${Number(item.price || 0).toFixed(2)}/guest`}
                                   </span>
                                 </div>
                               ))}
@@ -3418,10 +3536,20 @@ export function ClientEventVault() {
                             <button
                               type="button"
                               onClick={() => setSelectedBidForBooking(bid)}
-                              className="w-full sm:flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-colors shadow-md hover:shadow-lg cursor-pointer border-none"
+                              className={`w-full sm:flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-5 text-white rounded-xl text-xs font-black transition-colors shadow-md hover:shadow-lg cursor-pointer border-none ${
+                                liveFin.isPublicBid && liveFin.isApplyToAttend
+                                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                                  : 'bg-indigo-600 hover:bg-indigo-700'
+                              }`}
                             >
-                              <HeartHandshake className="h-4 w-4 text-indigo-200" />
-                              <span>Accept & Book Vendor</span>
+                              <HeartHandshake className="h-4 w-4 text-white/80" />
+                              <span>
+                                {liveFin.isPublicBid
+                                  ? liveFin.isApplyToAttend
+                                    ? 'Approve Truck to Attend ($0)'
+                                    : 'Accept Guarantee & Book Vendor'
+                                  : 'Accept & Book Vendor'}
+                              </span>
                             </button>
                           )}
                         </div>
@@ -3993,23 +4121,53 @@ export function ClientEventVault() {
                 <div className="flex justify-between items-center text-sm font-bold text-slate-900 dark:text-white">
                   <span>{selectedBidForBooking.truckName}</span>
                   <span className="text-indigo-600 dark:text-indigo-400">
-                    ${bookingFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {bookingFin.isPublicBid && bookingFin.isApplyToAttend
+                      ? '$0.00 (No Host Cost)'
+                      : `$${bookingFin.liveTotalBidAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                   </span>
                 </div>
 
-                {bookingFin.activeTier && (
-                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
-                    <span>Selected Package Tier</span>
-                    <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                      {bookingFin.activeTier.tierName} — {bookingFin.activeTier.packageName} (${Number(bookingFin.activeTier.basePricePerPerson || 0).toFixed(2)}/guest)
-                    </span>
+                {bookingFin.isPublicBid ? (
+                  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                      <span>Public Event Agreement</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {bookingFin.isApplyToAttend
+                          ? 'Apply to Attend ($0 — Guests Pay at Window)'
+                          : `Minimum Sales Guarantee ($${bookingFin.minGuarantee.toLocaleString()})`}
+                      </span>
+                    </div>
+                    {!bookingFin.isApplyToAttend && (
+                      <>
+                        <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                          <span>Refundable Deposit Hold</span>
+                          <span className="font-bold text-amber-600 dark:text-amber-400">
+                            ${bookingFin.depositHold.toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800/70 leading-relaxed">
+                          {bookingFin.guaranteeTerms}
+                        </p>
+                      </>
+                    )}
                   </div>
-                )}
+                ) : (
+                  <>
+                    {bookingFin.activeTier && (
+                      <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                        <span>Selected Package Tier</span>
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                          {bookingFin.activeTier.tierName} — {bookingFin.activeTier.packageName} (${Number(bookingFin.activeTier.basePricePerPerson || 0).toFixed(2)}/guest)
+                        </span>
+                      </div>
+                    )}
 
-                <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
-                  <span>Headcount</span>
-                  <span>{request.headcount} guests (${bookingFin.livePerPersonRate.toFixed(2)}/guest)</span>
-                </div>
+                    <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
+                      <span>Headcount</span>
+                      <span>{request.headcount} guests (${bookingFin.livePerPersonRate.toFixed(2)}/guest)</span>
+                    </div>
+                  </>
+                )}
 
                 {bookingFin.chosenUpsells.length > 0 && (
                   <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
@@ -4036,12 +4194,14 @@ export function ClientEventVault() {
                   </div>
                 )}
 
-                <div className="flex justify-between items-center text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <span>Required Deposit ({selectedBidForBooking.depositRequiredPct || 25}%)</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    ${Math.round(bookingFin.liveTotalBidAmount * ((selectedBidForBooking.depositRequiredPct || 25) / 100)).toLocaleString()}
-                  </span>
-                </div>
+                {!bookingFin.isPublicBid && (
+                  <div className="flex justify-between items-center text-slate-600 dark:text-slate-300 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <span>Required Deposit ({selectedBidForBooking.depositRequiredPct || 25}%)</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      ${Math.round(bookingFin.liveTotalBidAmount * ((selectedBidForBooking.depositRequiredPct || 25) / 100)).toLocaleString()}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center text-slate-600 dark:text-slate-300">
                   <span>Service Times</span>
                   <span>{(request.serviceStartTime || '').replace('T', ' ') || eventDateTime.dateStr}</span>

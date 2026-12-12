@@ -914,6 +914,9 @@ export interface QuotePackageOption {
   description?: string;
   basePricePerPerson: number;
   minHeadcount?: number;
+  minimumGuaranteeAmount?: number;
+  depositHoldAmount?: number;
+  guaranteeRefundPolicy?: string;
   lineItems: CateringLineItem[];
   optionalAddOns?: AddOnItem[];
   isRecommended?: boolean;
@@ -931,9 +934,13 @@ export interface CateringMenuPackage {
   id: string;
   truckId: string;
   packageName: string;
+  packageType?: 'PRIVATE_CATERING' | 'PUBLIC_EVENT';
   category?: string;
   description?: string;
   basePricePerPerson: number;
+  minimumGuaranteeAmount?: number;
+  depositHoldAmount?: number;
+  guaranteeRefundPolicy?: string;
   tieredPricing?: TieredPricingTier[];
   minimumHeadcount: number;
   estimatedServingRatePerHour: number;
@@ -1284,6 +1291,11 @@ export interface CateringBid {
   vendorCuisine?: string;
   vendorRating?: number;
   vendorLogo?: string;
+  proposalType?: 'PRIVATE_CATERING' | 'PUBLIC_EVENT';
+  publicEventResponseMode?: 'APPLY_TO_ATTEND' | 'MINIMUM_GUARANTEE';
+  minimumGuaranteeAmount?: number;
+  depositHoldAmount?: number;
+  guaranteeTerms?: string;
   totalBidAmount: number;
   perPersonRate?: number;
   depositRequiredPct?: number;

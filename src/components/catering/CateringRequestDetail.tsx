@@ -17,7 +17,7 @@ import {
 import { CateringRequest, CateringBid, CateringChangeOrder, CateringInvoice } from '../../types';
 import { ClarificationRequestModal } from './ClarificationRequestModal';
 import { RunOfShowModal } from './RunOfShowModal';
-import { cateringService } from '../../services/cateringService';
+import { cateringService, isPublicEventRequest } from '../../services/cateringService';
 import { OwnerEventCardCancellationUI } from '../owner/OwnerEventCardCancellationUI';
 
 export interface CateringRequestDetailProps {
@@ -244,12 +244,18 @@ export const CateringRequestDetail: React.FC<CateringRequestDetailProps> = ({
     canShowOverrideInvoice
   );
 
+  const isPublicEvent = isPublicEventRequest(request);
+
   const statusLabel = isCancellationPending
     ? 'Cancellation requested'
     : isAwarded
     ? 'Event booked'
     : isSubmitted
-    ? 'Quote sent'
+    ? isPublicEvent && existingBid?.publicEventResponseMode === 'APPLY_TO_ATTEND'
+      ? 'Applied to attend ($0)'
+      : isPublicEvent
+      ? 'Guarantee proposal sent'
+      : 'Quote sent'
     : isDraft
     ? 'Draft saved'
     : isRequestNew
@@ -267,9 +273,15 @@ export const CateringRequestDetail: React.FC<CateringRequestDetailProps> = ({
   const statusGuidance = isAwarded
     ? 'This event is confirmed on your schedule. Use Change Order if headcount or menu items change.'
     : isSubmitted
-    ? `Your quote of $${Number(existingBid?.totalBidAmount || 0).toLocaleString()} was sent to the host. You can still update it before they confirm.`
+    ? isPublicEvent && existingBid?.publicEventResponseMode === 'APPLY_TO_ATTEND'
+      ? 'You applied to attend this public event at no host cost ($0 — walk-up window sales). You can still update your menu or switch to a Minimum Guarantee before the host confirms.'
+      : isPublicEvent && existingBid?.publicEventResponseMode === 'MINIMUM_GUARANTEE'
+      ? `Your Minimum Sales Guarantee proposal of $${Number(existingBid?.minimumGuaranteeAmount ?? existingBid?.totalBidAmount ?? 0).toLocaleString()} (Deposit Hold: $${Number(existingBid?.depositHoldAmount ?? existingBid?.totalBidAmount ?? 0).toLocaleString()}) was sent to the host.`
+      : `Your quote of $${Number(existingBid?.totalBidAmount || 0).toLocaleString()} was sent to the host. You can still update it before they confirm.`
     : isDraft
-    ? 'Your quote is saved as a draft. Open it when you are ready to finish and send.'
+    ? 'Your proposal is saved as a draft. Open it when you are ready to finish and send.'
+    : isPublicEvent
+    ? 'Review the public event details below, then click Respond to Public Event to either Apply to Attend ($0 no host cost) or propose a Minimum Sales Guarantee package.'
     : 'Review the event details below, then send a price quote or message the host if you have questions.';
 
   const eventTitle = formatEventTitle(request);
@@ -479,7 +491,15 @@ export const CateringRequestDetail: React.FC<CateringRequestDetailProps> = ({
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 rounded-xl text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <FileText className="w-4 h-4 shrink-0" />
-              <span>{existingBid ? 'Edit Price Quote' : 'Send Price Quote'}</span>
+              <span>
+                {isPublicEvent
+                  ? existingBid
+                    ? 'Edit Public Event Proposal'
+                    : 'Respond to Public Event'
+                  : existingBid
+                  ? 'Edit Price Quote'
+                  : 'Send Price Quote'}
+              </span>
             </button>
           )}
         </div>
@@ -497,7 +517,15 @@ export const CateringRequestDetail: React.FC<CateringRequestDetailProps> = ({
           }`}
         >
           <p className="leading-relaxed">{statusGuidance}</p>
-          {existingBid?.totalBidAmount ? (
+          {existingBid?.publicEventResponseMode === 'APPLY_TO_ATTEND' ? (
+            <span className="font-semibold tabular-nums whitespace-nowrap text-emerald-800 dark:text-emerald-300">
+              Applied to Attend: $0 Host Cost
+            </span>
+          ) : existingBid?.publicEventResponseMode === 'MINIMUM_GUARANTEE' ? (
+            <span className="font-semibold tabular-nums whitespace-nowrap">
+              Min. Guarantee: ${Number(existingBid.minimumGuaranteeAmount ?? existingBid.totalBidAmount ?? 0).toLocaleString()}
+            </span>
+          ) : existingBid?.totalBidAmount ? (
             <span className="font-semibold tabular-nums whitespace-nowrap">
               Your quote: ${Number(existingBid.totalBidAmount).toLocaleString()}
             </span>

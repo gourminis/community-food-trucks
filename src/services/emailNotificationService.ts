@@ -1,6 +1,7 @@
 import { 
   collection, 
   doc, 
+  getDoc,
   getDocs, 
   setDoc, 
   deleteDoc, 
@@ -12,6 +13,7 @@ import {
 import { db } from '../firebase';
 import { Truck, Location, EmailNotification, TruckSubscription } from '../types';
 import { getTruckCoverImage, getTruckLogoImage } from '../utils/defaultImages';
+import { sendOutboundEmail } from './messagingTriggerService';
 
 const NOTIFICATIONS_COLLECTION = 'emailNotifications';
 
@@ -260,6 +262,15 @@ Bellevue Food Trucks Team
 </div>
     `;
 
+    const dispatchRes = await sendOutboundEmail({
+      toEmail: recipientEmail,
+      subject,
+      htmlBody,
+      textBody,
+      eventType: 'WELCOME_SUBSCRIPTION',
+      metadata: { truckId, truckName },
+    }).catch(() => ({ success: false }));
+
     const notificationData: Omit<EmailNotification, 'createdAt' | 'sentAt'> = {
       id: newDocRef.id,
       truckId,
@@ -271,7 +282,7 @@ Bellevue Food Trucks Team
       locationName: 'Subscription Confirmation',
       date: new Date().toISOString().split('T')[0],
       triggerType: 'welcome_subscription',
-      status: 'sent'
+      status: dispatchRes.success ? 'sent' : 'failed'
     };
 
     await setDoc(newDocRef, {
@@ -320,6 +331,15 @@ Bellevue Food Trucks Team
       const htmlBody = this.generateLocationEmailHtml(payload, sub.email);
       const textBody = this.generateLocationEmailText(payload, sub.email);
 
+      const dispatchRes = await sendOutboundEmail({
+        toEmail: sub.email,
+        subject,
+        htmlBody,
+        textBody,
+        eventType: 'LOCATION_UPDATE_ALERT',
+        metadata: { truckId: truck.id, truckName: truck.name, locationName: location.name },
+      }).catch(() => ({ success: false }));
+
       const notifRef = doc(collection(db, NOTIFICATIONS_COLLECTION));
       const notifData: Omit<EmailNotification, 'createdAt' | 'sentAt'> = {
         id: notifRef.id,
@@ -335,7 +355,7 @@ Bellevue Food Trucks Team
         startTime: payload.startTime,
         endTime: payload.endTime,
         triggerType: payload.triggerType,
-        status: 'sent'
+        status: dispatchRes.success ? 'sent' : 'failed'
       };
 
       await setDoc(notifRef, {
@@ -416,8 +436,30 @@ Bellevue Food Trucks Team
     const notificationsRef = collection(db, NOTIFICATIONS_COLLECTION);
     const newDocRef = doc(notificationsRef);
 
-    const recipientEmail = params.recipientEmail || `${params.truckId}@bellevuefoodtrucks.org`;
+    let resolvedRecipientEmail = (params.recipientEmail || '').trim();
+    if (!resolvedRecipientEmail && params.truckId) {
+      try {
+        const truckSnap = await getDoc(doc(db, 'trucks', params.truckId));
+        if (truckSnap.exists()) {
+          const tData = truckSnap.data() as any;
+          resolvedRecipientEmail = String(
+            tData?.contactEmail || tData?.email || tData?.ownerEmail || ''
+          ).trim();
+          if (!resolvedRecipientEmail && tData?.ownerId) {
+            const ownerSnap = await getDoc(doc(db, 'owners', String(tData.ownerId)));
+            if (ownerSnap.exists()) {
+              resolvedRecipientEmail = String((ownerSnap.data() as any)?.email || '').trim();
+            }
+          }
+        }
+      } catch {
+        // Fallback if unauthenticated
+      }
+    }
+
+    const recipientEmail = resolvedRecipientEmail || `${params.truckId}@communityfoodtrucks.com`;
     const subject = params.title;
+    const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://www.communityfoodtrucks.com';
     const htmlBody = `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
         <h2 style="color: #0f172a; margin-top: 0;">${params.title}</h2>
@@ -425,19 +467,32 @@ Bellevue Food Trucks Team
         ${params.eventDetails ? `
           <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 15px 0; border: 1px solid #cbd5e1;">
             <p style="margin: 4px 0; font-size: 14px;"><strong>Event:</strong> ${params.eventDetails.eventType || 'Catering Opportunity'}</p>
-            <p style="margin: 4px 0; font-size: 14px;"><strong>Client:</strong> ${params.eventDetails.clientName || 'Bellevue Host'}</p>
+            <p style="margin: 4px 0; font-size: 14px;"><strong>Client:</strong> ${params.eventDetails.clientName || 'Event Host'}</p>
             ${params.eventDetails.headcount ? `<p style="margin: 4px 0; font-size: 14px;"><strong>Guests:</strong> ${params.eventDetails.headcount}</p>` : ''}
-            ${params.eventDetails.amount ? `<p style="margin: 4px 0; font-size: 14px;"><strong>Amount/Budget:</strong> $${params.eventDetails.amount.toLocaleString()}</p>` : ''}
+            ${params.eventDetails.amount !== undefined ? `<p style="margin: 4px 0; font-size: 14px;"><strong>Amount/Budget:</strong> $${Number(params.eventDetails.amount || 0).toLocaleString()}</p>` : ''}
             ${params.eventDetails.invoiceNumber ? `<p style="margin: 4px 0; font-size: 14px;"><strong>Invoice #:</strong> ${params.eventDetails.invoiceNumber}</p>` : ''}
           </div>
         ` : ''}
         <div style="text-align: center; margin-top: 20px;">
-          <a href="${window.location.origin}/owner-portal?tab=catering&requestId=${params.requestId}" style="display: inline-block; background: #0f172a; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">
+          <a href="${baseOrigin}/portal?tab=catering&requestId=${params.requestId}" style="display: inline-block; background: #0f172a; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 14px;">
             Open Catering Dashboard
           </a>
         </div>
       </div>
     `;
+
+    let gatewaySent = false;
+    if (resolvedRecipientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(resolvedRecipientEmail)) {
+      const dispatchRes = await sendOutboundEmail({
+        toEmail: resolvedRecipientEmail,
+        subject,
+        htmlBody,
+        textBody: params.message,
+        eventType: `CATERING_${params.triggerType.toUpperCase()}`,
+        metadata: { truckId: params.truckId, truckName: params.truckName, requestId: params.requestId },
+      }).catch(() => ({ success: false }));
+      gatewaySent = Boolean(dispatchRes.success);
+    }
 
     const notificationData: Omit<EmailNotification, 'createdAt' | 'sentAt'> = {
       id: newDocRef.id,
@@ -450,7 +505,7 @@ Bellevue Food Trucks Team
       locationName: params.eventDetails?.eventType || 'Catering RFP',
       date: new Date().toISOString().split('T')[0],
       triggerType: params.triggerType as any,
-      status: 'sent'
+      status: gatewaySent ? 'sent' : 'pending'
     };
 
     try {
@@ -552,6 +607,16 @@ Bellevue Food Trucks Team
       </div>
     `;
 
+    const textSummary = `New Spot Booking Request from ${params.truckName} at ${params.locationName} for ${formattedDate}. Review at: ${reviewUrl}`;
+    const dispatchRes = await sendOutboundEmail({
+      toEmail: params.recipientEmail,
+      subject,
+      htmlBody,
+      textBody: textSummary,
+      eventType: 'SPOT_BOOKING_REQUEST_ALERT',
+      metadata: { bookingRequestId: params.bookingRequestId, truckName: params.truckName, locationName: params.locationName },
+    }).catch(() => ({ success: false }));
+
     const notificationData: Omit<EmailNotification, 'createdAt' | 'sentAt'> = {
       id: newDocRef.id,
       truckId: params.bookingRequestId,
@@ -559,11 +624,11 @@ Bellevue Food Trucks Team
       recipientEmail: params.recipientEmail,
       subject,
       htmlBody,
-      textBody: `New Spot Booking Request from ${params.truckName} at ${params.locationName} for ${formattedDate}. Review at: ${reviewUrl}`,
+      textBody: textSummary,
       locationName: params.locationName,
       date: params.targetDate,
       triggerType: 'location_update',
-      status: 'sent'
+      status: dispatchRes.success ? 'sent' : 'failed'
     };
 
     try {

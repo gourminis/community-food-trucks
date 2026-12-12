@@ -9,6 +9,7 @@ import {
   addDoc,
   serverTimestamp,
 } from 'firebase/firestore/lite';
+import { fetchFirestoreDocAsAdmin } from '../authMiddleware';
 
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -110,7 +111,14 @@ function isPastCalendarDate(dateStr: string): boolean {
   return dateStr < minAllowed && dateStr < todayLocal;
 }
 
-export function createPublicGuestIntakeRouter(firestoreDb: any): Router {
+export interface PublicGuestIntakeOptions {
+  onCateringRfpCreated?: (info: { requestId: string; clientAccessToken: string }) => Promise<void>;
+}
+
+export function createPublicGuestIntakeRouter(
+  firestoreDb: any,
+  options?: PublicGuestIntakeOptions
+): Router {
   const router = Router();
 
   const rfpRateLimiter = createRateLimiter({
@@ -227,8 +235,16 @@ export function createPublicGuestIntakeRouter(firestoreDb: any): Router {
       let isBroadcastAll = false;
 
       try {
-        const dispatchSettingSnap = await getDoc(doc(firestoreDb, 'platform_settings', 'catering_dispatch'));
-        const autoDispatch = dispatchSettingSnap.exists() && dispatchSettingSnap.data()?.autoDispatchEnabled === true;
+        let autoDispatch = false;
+        const dispatchSettingSnap = await getDoc(doc(firestoreDb, 'platform_settings', 'catering_dispatch')).catch(() => null);
+        if (dispatchSettingSnap && dispatchSettingSnap.exists()) {
+          autoDispatch = dispatchSettingSnap.data()?.autoDispatchEnabled === true;
+        } else {
+          const fallbackCfg = await fetchFirestoreDocAsAdmin('platform_settings', 'catering_dispatch_config');
+          if (fallbackCfg) {
+            autoDispatch = fallbackCfg.autoDispatchEnabled === true;
+          }
+        }
         if (autoDispatch) {
           const trucksSnap = await getDocs(collection(firestoreDb, 'trucks'));
           const eligible = trucksSnap.docs
@@ -358,24 +374,53 @@ export function createPublicGuestIntakeRouter(firestoreDb: any): Router {
         console.warn('[Guest RFP API] Non-critical booking_requests queue write warning:', err);
       });
 
-      // Dispatch records if auto-dispatch is active
+      // Dispatch records & in-app owner notifications if auto-dispatch is active
       if (dispatchedTruckIds.length > 0) {
         await Promise.all(
-          dispatchedTruckIds.slice(0, 50).map((tId, idx) => {
+          dispatchedTruckIds.slice(0, 50).map(async (tId, idx) => {
+            const tName = dispatchedTruckNames[idx] || 'Food Truck';
             const dispId = `disp-${requestId.slice(-6)}-${tId}`;
-            return setDoc(doc(firestoreDb, 'cateringDispatches', dispId), {
+            await setDoc(doc(firestoreDb, 'cateringDispatches', dispId), {
               id: dispId,
               requestId,
               truckId: tId,
-              truckName: dispatchedTruckNames[idx] || 'Food Truck',
+              truckName: tName,
               targetTruckIds: [tId],
               isBroadcastAll,
               status: 'ACTIVE',
               dispatchedAt: serverTimestamp(),
               createdAt: serverTimestamp(),
             }).catch(() => {});
+
+            const ownerNotifId = `notif-${Date.now().toString(36)}-${tId.slice(0, 6)}`;
+            await setDoc(doc(firestoreDb, 'ownerNotifications', ownerNotifId), {
+              id: ownerNotifId,
+              truckId: tId,
+              truckName: tName,
+              type: 'NEW_DISPATCH',
+              title: eventTypeCategory === 'PUBLIC_EVENT'
+                ? '🎪 New Public Event Opportunity Dispatched'
+                : '🎯 New Catering RFP Dispatched',
+              message: `New ${eventTypeCategory === 'PUBLIC_EVENT' ? 'public event' : 'catering'} request: ${eventTitle} (${headcount} guests on ${targetDate}). Submit your proposal!`,
+              requestId,
+              isRead: false,
+              eventDetails: {
+                eventType: eventTitle,
+                eventDate: targetDate,
+                clientName,
+                headcount,
+                amount: calculatedTotalBudget,
+              },
+              createdAt: serverTimestamp(),
+            }).catch(() => {});
           })
         );
+      }
+
+      if (options?.onCateringRfpCreated) {
+        options.onCateringRfpCreated({ requestId, clientAccessToken }).catch((err) => {
+          console.warn('[Guest RFP API] Email notification warning:', err);
+        });
       }
 
       // Notify Super Admin & activity log (best-effort)

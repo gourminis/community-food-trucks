@@ -1480,13 +1480,35 @@ export function CateringDispatchConsole({ initialSelectedRequestId }: CateringDi
                             </div>
 
                             <div className="text-right tabular-nums shrink-0">
-                              <span className="font-bold text-slate-900 dark:text-white block">
-                                ${(bid.totalBidAmount || 0).toLocaleString()}
-                              </span>
-                              {bid.perPersonRate && (
-                                <span className="text-[11px] text-indigo-600 dark:text-indigo-400">
-                                  ${bid.perPersonRate}/guest
-                                </span>
+                              {bid.publicEventResponseMode === 'APPLY_TO_ATTEND' ? (
+                                <>
+                                  <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
+                                    $0 (Apply Free)
+                                  </span>
+                                  <span className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">
+                                    Walk-Up Service
+                                  </span>
+                                </>
+                              ) : bid.publicEventResponseMode === 'MINIMUM_GUARANTEE' ? (
+                                <>
+                                  <span className="font-bold text-amber-700 dark:text-amber-400 block">
+                                    ${Number(bid.minimumGuaranteeAmount ?? bid.totalBidAmount ?? 0).toLocaleString()}
+                                  </span>
+                                  <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                                    Min. Guarantee
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="font-bold text-slate-900 dark:text-white block">
+                                    ${(bid.totalBidAmount || 0).toLocaleString()}
+                                  </span>
+                                  {bid.perPersonRate && (
+                                    <span className="text-[11px] text-indigo-600 dark:text-indigo-400">
+                                      ${bid.perPersonRate}/guest
+                                    </span>
+                                  )}
+                                </>
                               )}
                             </div>
                           </div>
@@ -1834,10 +1856,18 @@ export function CateringDispatchConsole({ initialSelectedRequestId }: CateringDi
                           {(bid.lineItems || []).length} items · {bid.servingsPerHourRate || 80}/hr
                         </td>
                         <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                          {bid.perPersonRate ? `$${bid.perPersonRate}` : '—'}
+                          {bid.publicEventResponseMode === 'APPLY_TO_ATTEND'
+                            ? 'Walk-Up ($0)'
+                            : bid.publicEventResponseMode === 'MINIMUM_GUARANTEE'
+                            ? 'Min. Guarantee'
+                            : bid.perPersonRate
+                            ? `$${bid.perPersonRate}`
+                            : '—'}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                          ${(bid.totalBidAmount || 0).toLocaleString()}
+                          {bid.publicEventResponseMode === 'APPLY_TO_ATTEND'
+                            ? '$0 (Free)'
+                            : `$${Number(bid.minimumGuaranteeAmount ?? bid.totalBidAmount ?? 0).toLocaleString()}`}
                         </td>
                         <td className="py-3 px-4">
                           <span

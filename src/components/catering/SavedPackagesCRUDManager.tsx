@@ -40,7 +40,7 @@ import {
   QuoteAdjuster,
   Truck as TruckType
 } from '../../types';
-import { cateringService } from '../../services/cateringService';
+import { cateringService, DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS } from '../../services/cateringService';
 import { truckService } from '../../services/truckService';
 import { auth } from '../../firebase';
 import { PackageAddonEditor } from './PackageAddonEditor';
@@ -55,6 +55,7 @@ interface SavedPackagesCRUDManagerProps {
   onClose?: () => void;
   onSelectPackageForBid?: (pkg: CateringMenuPackage) => void;
   isStandalonePage?: boolean;
+  initialPackageTypeFilter?: 'ALL' | 'PRIVATE_CATERING' | 'PUBLIC_EVENT';
 }
 
 const DIETARY_OPTIONS = [
@@ -90,9 +91,11 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
   onSelectTruck,
   onClose,
   onSelectPackageForBid,
-  isStandalonePage = false
+  isStandalonePage = false,
+  initialPackageTypeFilter = 'ALL'
 }) => {
   const [activeTabMode, setActiveTabMode] = useState<'PACKAGES' | 'EXTRAS_PRESETS' | 'FEES_PRESETS'>('PACKAGES');
+  const [packageTypeFilter, setPackageTypeFilter] = useState<'ALL' | 'PRIVATE_CATERING' | 'PUBLIC_EVENT'>(initialPackageTypeFilter);
   const [activeTruckId, setActiveTruckId] = useState<string>(truckId);
   const [availableTrucks, setAvailableTrucks] = useState<TruckType[]>(propTrucks || []);
   const [cloningPackageId, setCloningPackageId] = useState<string | null>(null);
@@ -111,9 +114,13 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
 
   // Editor Form State
   const [formName, setFormName] = useState('');
+  const [formPackageType, setFormPackageType] = useState<'PRIVATE_CATERING' | 'PUBLIC_EVENT'>('PRIVATE_CATERING');
   const [formCategory, setFormCategory] = useState('Standard');
   const [formDesc, setFormDesc] = useState('');
   const [formBasePrice, setFormBasePrice] = useState<string | number>(24);
+  const [formMinGuarantee, setFormMinGuarantee] = useState<string | number>(1500);
+  const [formDepositHold, setFormDepositHold] = useState<string | number>(1500);
+  const [formGuaranteePolicy, setFormGuaranteePolicy] = useState<string>(DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
   const [formMinHeadcount, setFormMinHeadcount] = useState<number>(25);
   const [formServingRate, setFormServingRate] = useState<number>(85);
   const [formDepositPct, setFormDepositPct] = useState<number>(25);
@@ -237,31 +244,60 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
     setTimeout(() => setSuccessToast(null), 3000);
   };
 
-  const handleStartCreate = () => {
+  const handleStartCreate = (presetType?: 'PRIVATE_CATERING' | 'PUBLIC_EVENT') => {
+    const targetType =
+      presetType ||
+      (packageTypeFilter === 'PUBLIC_EVENT' ? 'PUBLIC_EVENT' : 'PRIVATE_CATERING');
     setEditingPackageId(null);
+    setFormPackageType(targetType);
     setFormName('');
-    setFormCategory('Corporate Buffet');
-    setCategorySearch('Corporate Buffet');
-    setFormDesc('Standardized multi-course catering package designed for rapid event throughput.');
-    setFormBasePrice(25);
-    setFormMinHeadcount(30);
-    setFormServingRate(90);
-    setFormDepositPct(25);
-    setFormDietary(['Gluten-Free Options', 'Vegetarian Options']);
-    setFormLineItems([
-      { title: 'Signature Entree Duo', price: 18, category: 'entree', description: 'Choice of two gourmet hot entrees' },
-      { title: 'Gourmet Side & Salad', price: 4, category: 'side', description: 'Made-from-scratch accompaniment' },
-      { title: 'House Craft Beverage', price: 3, category: 'drink', description: 'Specialty chilled beverages' }
-    ]);
-    setFormTieredPricing([
-      { minHeadcount: 25, maxHeadcount: 75, pricePerPerson: 27 },
-      { minHeadcount: 76, maxHeadcount: 150, pricePerPerson: 24 },
-      { minHeadcount: 151, pricePerPerson: 22 }
-    ]);
-    setFormAddOns([
-      { id: 'add-1', name: 'Fresh Guacamole & Chips Bowl', pricePerUnit: 3.5, unitLabel: 'per person', category: 'Side' },
-      { id: 'add-2', name: 'Horchata & Mexican Soda Bar', pricePerUnit: 2.5, unitLabel: 'per person', category: 'Drink' }
-    ]);
+    if (targetType === 'PUBLIC_EVENT') {
+      setFormCategory('Public Event Walk-Up');
+      setCategorySearch('Public Event Walk-Up');
+      setFormDesc('Full walk-up public event menu served hot from the window. Refundable minimum sales guarantee option available.');
+      setFormBasePrice(15);
+      setFormMinGuarantee(1500);
+      setFormDepositHold(1500);
+      setFormGuaranteePolicy(DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+      setFormMinHeadcount(75);
+      setFormServingRate(95);
+      setFormDepositPct(100);
+      setFormDietary(['Gluten-Free Options', 'Vegetarian Options']);
+      setFormLineItems([
+        { title: 'Signature Gourmet Sandwich / Entree', price: 15, unitPrice: 15, category: 'entree', description: 'Served fresh to order at the walk-up window' },
+        { title: 'Classic Grilled Specialty Option', price: 14, unitPrice: 14, category: 'entree', description: 'Customer favorite walk-up entree' },
+        { title: 'Artisanal Side / Soup / Salad', price: 7, unitPrice: 7, category: 'side', description: 'Available a la carte at the window' },
+        { title: 'Chilled Craft Drink', price: 3.5, unitPrice: 3.5, category: 'drink', description: 'Cold bottled or house beverage' }
+      ]);
+      setFormTieredPricing([]);
+      setFormAddOns([]);
+    } else {
+      setFormCategory('Corporate Buffet');
+      setCategorySearch('Corporate Buffet');
+      setFormDesc('Standardized multi-course catering package designed for rapid event throughput.');
+      setFormBasePrice(25);
+      setFormMinGuarantee(1500);
+      setFormDepositHold(1500);
+      setFormGuaranteePolicy(DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
+      setFormMinHeadcount(30);
+      setFormServingRate(90);
+      setFormDepositPct(25);
+      setFormDietary(['Gluten-Free Options', 'Vegetarian Options']);
+      setFormLineItems([
+        { title: 'Signature Entree Duo', price: 18, category: 'entree', description: 'Choice of two gourmet hot entrees' },
+        { title: 'Gourmet Side & Salad', price: 4, category: 'side', description: 'Made-from-scratch accompaniment' },
+        { title: 'House Craft Beverage', price: 3, category: 'drink', description: 'Specialty chilled beverages' }
+      ]);
+      setFormTieredPricing([
+        { minHeadcount: 25, maxHeadcount: 75, pricePerPerson: 27 },
+        { minHeadcount: 76, maxHeadcount: 150, pricePerPerson: 24 },
+        { minHeadcount: 151, pricePerPerson: 22 }
+      ]);
+      setFormAddOns([
+        { id: 'add-1', name: 'Fresh Guacamole & Chips Bowl', pricePerUnit: 3.5, unitLabel: 'per person', category: 'Side' },
+        { id: 'add-2', name: 'Horchata & Mexican Soda Bar', pricePerUnit: 2.5, unitLabel: 'per person', category: 'Drink' }
+      ]);
+    }
     setFormMediaAttachments([]);
     setIsCreatingNew(true);
   };
@@ -315,25 +351,43 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
   };
 
   const handleStartEdit = (pkg: CateringMenuPackage) => {
+    const resolvedType: 'PRIVATE_CATERING' | 'PUBLIC_EVENT' =
+      pkg.packageType === 'PUBLIC_EVENT' ? 'PUBLIC_EVENT' : 'PRIVATE_CATERING';
     setIsCreatingNew(false);
     setEditingPackageId(pkg.id);
+    setFormPackageType(resolvedType);
     setFormName(pkg.packageName);
-    setFormCategory(pkg.category || 'Standard');
-    setCategorySearch(pkg.category || 'Standard');
+    setFormCategory(pkg.category || (resolvedType === 'PUBLIC_EVENT' ? 'Public Event Walk-Up' : 'Standard'));
+    setCategorySearch(pkg.category || (resolvedType === 'PUBLIC_EVENT' ? 'Public Event Walk-Up' : 'Standard'));
     setFormDesc(pkg.description || '');
     setFormBasePrice(pkg.basePricePerPerson);
+    setFormMinGuarantee(pkg.minimumGuaranteeAmount ?? 1500);
+    setFormDepositHold(pkg.depositHoldAmount ?? pkg.minimumGuaranteeAmount ?? 1500);
+    setFormGuaranteePolicy(pkg.guaranteeRefundPolicy || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS);
     setFormMinHeadcount(pkg.minimumHeadcount);
     setFormServingRate(pkg.estimatedServingRatePerHour);
     setFormDepositPct(pkg.depositPercentage);
     setFormDietary(pkg.dietaryFlags || []);
-    setFormLineItems(
-      syncLineItemsWithBasePrice(
-        pkg.basePricePerPerson,
+    if (resolvedType === 'PUBLIC_EVENT') {
+      setFormLineItems(
         pkg.lineItems && pkg.lineItems.length > 0
-          ? pkg.lineItems
-          : [{ title: 'Signature Dish', price: pkg.basePricePerPerson, category: 'entree' }]
-      )
-    );
+          ? pkg.lineItems.map(li => ({
+              ...li,
+              price: Number(li.price ?? li.unitPrice) || 0,
+              unitPrice: Number(li.unitPrice ?? li.price) || 0,
+            }))
+          : [{ title: 'Signature Walk-Up Dish', price: pkg.basePricePerPerson || 15, unitPrice: pkg.basePricePerPerson || 15, category: 'entree' }]
+      );
+    } else {
+      setFormLineItems(
+        syncLineItemsWithBasePrice(
+          pkg.basePricePerPerson,
+          pkg.lineItems && pkg.lineItems.length > 0
+            ? pkg.lineItems
+            : [{ title: 'Signature Dish', price: pkg.basePricePerPerson, category: 'entree' }]
+        )
+      );
+    }
     setFormTieredPricing(pkg.tieredPricing && pkg.tieredPricing.length > 0 ? pkg.tieredPricing : [
       { minHeadcount: pkg.minimumHeadcount, maxHeadcount: 75, pricePerPerson: pkg.basePricePerPerson },
       { minHeadcount: 76, pricePerPerson: Math.max(12, pkg.basePricePerPerson - 3) }
@@ -384,20 +438,43 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
     };
 
     const resolvedBasePrice = Number(formBasePrice) || 0;
-    const normalizedLineItems = syncLineItemsWithBasePrice(resolvedBasePrice, formLineItems);
+    const isPublicMenu = formPackageType === 'PUBLIC_EVENT';
+    const resolvedMinGuarantee = isPublicMenu ? Math.max(0, Number(formMinGuarantee) || 0) : undefined;
+    const resolvedDepositHold = isPublicMenu
+      ? Math.max(0, Number(formDepositHold) || resolvedMinGuarantee || 0)
+      : undefined;
+    const normalizedLineItems = isPublicMenu
+      ? formLineItems.map(li => {
+          const p = Math.max(0, Number(li.price ?? li.unitPrice) || 0);
+          return { ...li, price: p, unitPrice: p };
+        })
+      : syncLineItemsWithBasePrice(resolvedBasePrice, formLineItems);
 
     try {
       await cateringService.saveMenuPackage({
         id: editingPackageId || undefined,
         truckId: activeTruckId,
         packageName: formName.trim(),
+        packageType: formPackageType,
         category: formCategory,
         description: formDesc,
         basePricePerPerson: resolvedBasePrice,
-        tieredPricing: formTieredPricing,
+        ...(isPublicMenu
+          ? {
+              minimumGuaranteeAmount: resolvedMinGuarantee,
+              depositHoldAmount: resolvedDepositHold,
+              guaranteeRefundPolicy:
+                formGuaranteePolicy.trim() || DEFAULT_PUBLIC_EVENT_GUARANTEE_TERMS,
+            }
+          : {}),
+        tieredPricing: isPublicMenu ? [] : formTieredPricing,
         minimumHeadcount: Number(formMinHeadcount) || 1,
         estimatedServingRatePerHour: Number(formServingRate) || 60,
-        depositPercentage: Number(formDepositPct) || 25,
+        depositPercentage: isPublicMenu
+          ? resolvedMinGuarantee && resolvedMinGuarantee > 0
+            ? Math.min(100, Math.round(((resolvedDepositHold || 0) / resolvedMinGuarantee) * 100))
+            : 100
+          : Number(formDepositPct) || 25,
         dietaryFlags: formDietary,
         dietaryAccommodations: formDietary,
         optionalAddOns: formAddOns,
@@ -467,18 +544,25 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
   const handleAddLineItem = () => {
     const nextItems: CateringLineItem[] = [
       ...formLineItems,
-      { title: 'New Menu Option', price: 4, category: 'side', description: 'Add-on menu component' }
+      {
+        title: formPackageType === 'PUBLIC_EVENT' ? 'Walk-Up Menu Dish' : 'New Menu Option',
+        price: formPackageType === 'PUBLIC_EVENT' ? 14 : 4,
+        category: formPackageType === 'PUBLIC_EVENT' ? 'entree' : 'side',
+        description: formPackageType === 'PUBLIC_EVENT' ? 'Available at walk-up window' : 'Add-on menu component'
+      }
     ];
     setFormLineItems(nextItems);
-    const newSum = Number(nextItems.reduce((acc, li) => acc + (Number(li.price) || 0), 0).toFixed(2));
-    setFormBasePrice(newSum);
+    if (formPackageType !== 'PUBLIC_EVENT') {
+      const newSum = Number(nextItems.reduce((acc, li) => acc + (Number(li.price) || 0), 0).toFixed(2));
+      setFormBasePrice(newSum);
+    }
   };
 
   const handleUpdateLineItem = (index: number, field: keyof CateringLineItem, value: any) => {
     const updated = [...formLineItems];
     updated[index] = { ...updated[index], [field]: value };
     setFormLineItems(updated);
-    if (field === 'price') {
+    if (field === 'price' && formPackageType !== 'PUBLIC_EVENT') {
       const newSum = Number(updated.reduce((acc, li) => acc + (Number(li.price) || 0), 0).toFixed(2));
       setFormBasePrice(newSum);
     }
@@ -486,6 +570,10 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
 
   const handleRemoveLineItem = (index: number) => {
     const remaining = formLineItems.filter((_, i) => i !== index);
+    if (formPackageType === 'PUBLIC_EVENT') {
+      setFormLineItems(remaining);
+      return;
+    }
     if (remaining.length === 1) {
       const currentBase = Number(formBasePrice) || Number(remaining[0].price) || 0;
       setFormLineItems([
@@ -768,13 +856,24 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
           </div>
 
           {activeTabMode === 'PACKAGES' && !isFormOpen && (
-            <button
-              onClick={handleStartCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Package</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleStartCreate('PRIVATE_CATERING')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Catering Package</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStartCreate('PUBLIC_EVENT')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Public Event Menu</span>
+              </button>
+            </div>
           )}
 
           {onClose && (
@@ -806,12 +905,22 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
           <>
             {isFormOpen ? (
               <form onSubmit={handleSavePackage} className="space-y-6 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+                <div className="flex items-center justify-between pb-4 border-b border-neutral-100 flex-wrap gap-3">
                   <div>
                     <h3 className="text-base font-extrabold text-neutral-900">
-                      {editingPackageId ? 'Edit Catering Package' : 'Create New Menu Package'}
+                      {editingPackageId
+                        ? formPackageType === 'PUBLIC_EVENT'
+                          ? 'Edit Public Event Menu & Guarantee'
+                          : 'Edit Private Catering Package'
+                        : formPackageType === 'PUBLIC_EVENT'
+                        ? 'Create New Public Event Menu'
+                        : 'Create New Private Catering Package'}
                     </h3>
-                    <p className="text-xs text-neutral-500">Configure pricing, descriptions, line items, add-ons, media menus & dietary tags.</p>
+                    <p className="text-xs text-neutral-500">
+                      {formPackageType === 'PUBLIC_EVENT'
+                        ? 'Configure your walk-up event menu, minimum sales guarantee, refundable deposit hold, and gross sales credit policy.'
+                        : 'Configure per-person pricing, descriptions, line items, add-ons, media menus & dietary tags.'}
+                    </p>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -830,9 +939,60 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                       className="inline-flex items-center gap-1.5 px-5 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-400 rounded-xl text-xs font-black shadow-md transition-colors"
                     >
                       <Save className="w-3.5 h-3.5" />
-                      <span>Save Package Preset</span>
+                      <span>{formPackageType === 'PUBLIC_EVENT' ? 'Save Public Event Menu' : 'Save Package Preset'}</span>
                     </button>
                   </div>
+                </div>
+
+                {/* Package Menu Type Toggle */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFormPackageType('PRIVATE_CATERING')}
+                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      formPackageType === 'PRIVATE_CATERING'
+                        ? 'border-amber-500 bg-amber-50/70 shadow-xs'
+                        : 'border-neutral-200 bg-neutral-50 hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-900">
+                        Private Catering Package
+                      </span>
+                      {formPackageType === 'PRIVATE_CATERING' && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950 text-[10px] font-black">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-neutral-600 mt-1">
+                      Host pays per guest (weddings, corporate lunches, private parties). Includes tiered volume pricing &amp; upsells.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFormPackageType('PUBLIC_EVENT')}
+                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      formPackageType === 'PUBLIC_EVENT'
+                        ? 'border-emerald-500 bg-emerald-50/70 shadow-xs'
+                        : 'border-neutral-200 bg-neutral-50 hover:bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-emerald-900">
+                        Public Event Menu (Walk-Up / Minimum Guarantee)
+                      </span>
+                      {formPackageType === 'PUBLIC_EVENT' && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-neutral-950 text-[10px] font-black">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-neutral-600 mt-1">
+                      Festivals, office pop-ups &amp; community events. Use when applying free ($0) or proposing a refundable Minimum Sales Guarantee deposit hold.
+                    </p>
+                  </button>
                 </div>
 
                 {/* Core Info Grid */}
@@ -916,7 +1076,120 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   />
                 </div>
 
-                {/* Financials & Throughput Metrics - Custom Decimal Pricing */}
+                {/* Financials & Throughput Metrics */}
+                {formPackageType === 'PUBLIC_EVENT' ? (
+                  <div className="space-y-3 bg-emerald-50/60 p-4 rounded-2xl border border-emerald-200/80">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-emerald-950">
+                          Public Event Minimum Sales Guarantee &amp; Deposit Hold Preset
+                        </h4>
+                        <p className="text-[11px] text-emerald-800">
+                          When responding to a Public Event RFP, you can either <strong>Apply to Attend ($0 Free)</strong> with this menu or propose this <strong>Minimum Sales Guarantee</strong> deposit hold.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setFormDepositHold(formMinGuarantee)}
+                        className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                      >
+                        Set Hold = 100% of Guarantee
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
+                          Min. Sales Guarantee ($)
+                        </label>
+                        <div className="relative">
+                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
+                          <input
+                            type="number"
+                            min={0}
+                            step="50"
+                            value={formMinGuarantee}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              const prevEqual = String(formDepositHold) === String(formMinGuarantee);
+                              setFormMinGuarantee(nextVal);
+                              if (prevEqual) setFormDepositHold(nextVal);
+                            }}
+                            placeholder="1500"
+                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-emerald-300 rounded-lg font-black text-emerald-950 focus:ring-2 focus:ring-emerald-500 outline-hidden"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
+                          Deposit Hold Collected ($)
+                        </label>
+                        <div className="relative">
+                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
+                          <input
+                            type="number"
+                            min={0}
+                            step="50"
+                            value={formDepositHold}
+                            onChange={(e) => setFormDepositHold(e.target.value)}
+                            placeholder="1500"
+                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-emerald-300 rounded-lg font-black text-emerald-950 focus:ring-2 focus:ring-emerald-500 outline-hidden"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
+                          Avg. Walk-Up Price ($)
+                        </label>
+                        <div className="relative">
+                          <DollarSign className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.5"
+                            value={formBasePrice}
+                            onChange={(e) => setFormBasePrice(e.target.value)}
+                            placeholder="15.00"
+                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-emerald-400 outline-hidden"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
+                          Throughput (Guests/Hr)
+                        </label>
+                        <div className="relative">
+                          <Clock className="w-3.5 h-3.5 absolute left-2.5 top-3 text-neutral-400 pointer-events-none" />
+                          <input
+                            type="number"
+                            min={1}
+                            value={formServingRate}
+                            onChange={(e) => setFormServingRate(Number(e.target.value) || 60)}
+                            className="w-full text-xs pl-7 pr-2 py-2 bg-white border border-neutral-200 rounded-lg font-bold focus:ring-2 focus:ring-emerald-400 outline-hidden"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-2xs font-extrabold uppercase text-emerald-900 mb-1">
+                        Deposit Hold &amp; Gross Sales Refund Terms (Shown to Host)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={formGuaranteePolicy}
+                        onChange={(e) => setFormGuaranteePolicy(e.target.value)}
+                        className="w-full text-xs p-2.5 bg-white border border-emerald-200 rounded-xl text-neutral-800 focus:ring-2 focus:ring-emerald-400 outline-hidden resize-none"
+                      />
+                      <p className="text-[10px] text-emerald-800 mt-1 font-semibold">
+                        Note: Gross walk-up food &amp; beverage sales are refunded against the deposit hold up to the minimum guarantee amount collected — excluding sales tax, tips, and merchant fees.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-50/50 p-4 rounded-2xl border border-amber-200/60">
                   <div>
                     <label className="block text-2xs font-extrabold uppercase text-neutral-600 mb-1">
@@ -1007,6 +1280,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     />
                   </div>
                 </div>
+                )}
 
                 {/* Optional Add-on Items Section via PackageAddonEditor Sub-component */}
                 <PackageAddonEditor 
@@ -1094,7 +1368,8 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                   )}
                 </div>
 
-                {/* Tiered Headcount Pricing Scaling */}
+                {/* Tiered Headcount Pricing Scaling (Private Catering Only) */}
+                {formPackageType !== 'PUBLIC_EVENT' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -1177,6 +1452,7 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     ))}
                   </div>
                 </div>
+                )}
 
                 {/* Itemized Line Items Breakdown */}
                 <div className="space-y-3">
@@ -1184,9 +1460,17 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                     <div>
                       <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
                         <Utensils className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Included Line Items & Courses</span>
+                        <span>
+                          {formPackageType === 'PUBLIC_EVENT'
+                            ? 'Public Event Walk-Up Menu Items & Window Prices'
+                            : 'Included Line Items & Courses'}
+                        </span>
                       </h4>
-                      <p className="text-2xs text-neutral-500">Itemized components that populate the client contract invoice.</p>
+                      <p className="text-2xs text-neutral-500">
+                        {formPackageType === 'PUBLIC_EVENT'
+                          ? 'Dishes and walk-up menu prices attendees can purchase on-site (shown to the event host).'
+                          : 'Itemized components that populate the client contract invoice.'}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -1307,38 +1591,123 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
               </form>
             ) : (
               /* Package Cards List */
-              <div>
-                {loading ? (
-                  <div className="p-12 text-center text-neutral-400 text-xs">Loading menu packages...</div>
-                ) : packages.length === 0 ? (
-                  <div className="text-center py-12 px-4 bg-neutral-50 border border-dashed border-neutral-200 rounded-2xl space-y-3">
-                    <Package className="w-10 h-10 text-neutral-300 mx-auto" />
-                    <h3 className="text-sm font-bold text-neutral-700">No Catering Packages Defined Yet</h3>
-                    <p className="text-xs text-neutral-400 max-w-sm mx-auto">
-                      Create standardized catering menu packages with custom per-head pricing, multi-course dishes, and upgrade add-ons to bid on incoming RFPs in 1 click.
-                    </p>
+              <div className="space-y-4">
+                {/* Filter Bar: All vs Private Catering vs Public Event Menus */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
+                  <div className="inline-flex items-center p-1 bg-neutral-100 rounded-xl border border-neutral-200">
                     <button
-                      onClick={handleStartCreate}
-                      className="px-4 py-2 bg-neutral-900 text-amber-400 rounded-xl text-xs font-bold hover:bg-neutral-800 transition-all inline-flex items-center gap-1.5 shadow-sm"
+                      type="button"
+                      onClick={() => setPackageTypeFilter('ALL')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        packageTypeFilter === 'ALL'
+                          ? 'bg-neutral-900 text-white shadow-2xs'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Create First Package</span>
+                      All Menus ({packages.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPackageTypeFilter('PRIVATE_CATERING')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        packageTypeFilter === 'PRIVATE_CATERING'
+                          ? 'bg-amber-400 text-neutral-950 shadow-2xs'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Private Catering ({packages.filter(p => p.packageType !== 'PUBLIC_EVENT').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPackageTypeFilter('PUBLIC_EVENT')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        packageTypeFilter === 'PUBLIC_EVENT'
+                          ? 'bg-emerald-500 text-neutral-950 shadow-2xs'
+                          : 'text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      Public Event Menus ({packages.filter(p => p.packageType === 'PUBLIC_EVENT').length})
                     </button>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {packages.map(pkg => (
+                </div>
+
+                {(() => {
+                  const visiblePackages = packages.filter(p => {
+                    if (packageTypeFilter === 'PUBLIC_EVENT') return p.packageType === 'PUBLIC_EVENT';
+                    if (packageTypeFilter === 'PRIVATE_CATERING') return p.packageType !== 'PUBLIC_EVENT';
+                    return true;
+                  });
+                  if (loading) {
+                    return <div className="p-12 text-center text-neutral-400 text-xs">Loading menu packages...</div>;
+                  }
+                  if (visiblePackages.length === 0) {
+                    return (
+                      <div className="text-center py-12 px-4 bg-neutral-50 border border-dashed border-neutral-200 rounded-2xl space-y-3">
+                        <Package className="w-10 h-10 text-neutral-300 mx-auto" />
+                        <h3 className="text-sm font-bold text-neutral-700">
+                          {packageTypeFilter === 'PUBLIC_EVENT'
+                            ? 'No Public Event Menus Defined Yet'
+                            : 'No Catering Packages Defined Yet'}
+                        </h3>
+                        <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                          {packageTypeFilter === 'PUBLIC_EVENT'
+                            ? 'Create a Public Event walk-up menu with an optional Minimum Sales Guarantee & refundable deposit hold so you can reply to public festivals, pop-ups, and community events in 1 click.'
+                            : 'Create standardized catering menu packages with custom per-head pricing, multi-course dishes, and upgrade add-ons to bid on incoming RFPs in 1 click.'}
+                        </p>
+                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                          {packageTypeFilter !== 'PUBLIC_EVENT' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartCreate('PRIVATE_CATERING')}
+                              className="px-4 py-2 bg-neutral-900 text-amber-400 rounded-xl text-xs font-bold hover:bg-neutral-800 transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Create Private Catering Package</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleStartCreate('PUBLIC_EVENT')}
+                            className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-500 transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Create Public Event Menu</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {visiblePackages.map(pkg => {
+                        const isPublicPkg = pkg.packageType === 'PUBLIC_EVENT';
+                        const minGuar = Number(pkg.minimumGuaranteeAmount) || 0;
+                        const depHold = Number(pkg.depositHoldAmount ?? minGuar) || 0;
+                        return (
                       <div 
                         key={pkg.id}
-                        className="bg-neutral-50 hover:bg-white border border-neutral-200 hover:border-neutral-300 rounded-2xl p-4.5 space-y-3 transition-all hover:shadow-sm"
+                        className={`bg-neutral-50 hover:bg-white border rounded-2xl p-4.5 space-y-3 transition-all hover:shadow-sm ${
+                          isPublicPkg
+                            ? 'border-emerald-200 hover:border-emerald-400'
+                            : 'border-neutral-200 hover:border-neutral-300'
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`text-3xs font-black px-2 py-0.5 rounded-md uppercase ${
+                                  isPublicPkg
+                                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                    : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                }`}
+                              >
+                                {isPublicPkg ? 'Public Event Menu' : 'Private Catering'}
+                              </span>
                               <span className="text-3xs font-extrabold px-2 py-0.5 rounded-md bg-neutral-200 text-neutral-700 uppercase">
                                 {pkg.category || 'Standard'}
                               </span>
-                              {pkg.minimumHeadcount && (
+                              {!isPublicPkg && pkg.minimumHeadcount && (
                                 <span className="text-3xs font-bold text-neutral-400">
                                   Min: {pkg.minimumHeadcount} guests
                                 </span>
@@ -1347,26 +1716,45 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                             <h4 className="text-sm font-black text-neutral-900 mt-1">{pkg.packageName}</h4>
                           </div>
 
-                          <div className="text-right">
-                            <span className="text-base font-black text-amber-600 font-mono">
-                              ${pkg.basePricePerPerson.toFixed(2)}
-                            </span>
-                            <span className="block text-3xs font-bold text-neutral-400">/ person</span>
+                          <div className="text-right shrink-0">
+                            {isPublicPkg ? (
+                              <>
+                                <span className="text-base font-black text-emerald-700 font-mono">
+                                  ${minGuar.toLocaleString()}
+                                </span>
+                                <span className="block text-3xs font-bold text-emerald-700/80">
+                                  Min. Guarantee (Hold: ${depHold.toLocaleString()})
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-base font-black text-amber-600 font-mono">
+                                  ${pkg.basePricePerPerson.toFixed(2)}
+                                </span>
+                                <span className="block text-3xs font-bold text-neutral-400">/ person</span>
+                              </>
+                            )}
                           </div>
                         </div>
 
                         <p className="text-xs text-neutral-600 line-clamp-2">{pkg.description}</p>
 
+                        {isPublicPkg && (
+                          <div className="px-2.5 py-1.5 bg-emerald-50/80 border border-emerald-200/80 rounded-xl text-[10px] text-emerald-900 font-medium leading-snug">
+                            <strong>Guarantee Rule:</strong> Deposit hold refunded via gross walk-up sales up to ${minGuar.toLocaleString()} (excludes tax, tips &amp; merchant fees), or use for $0 Apply to Attend.
+                          </div>
+                        )}
+
                         {/* Line items preview */}
                         {pkg.lineItems && pkg.lineItems.length > 0 && (
                           <div className="p-2.5 bg-white rounded-xl border border-neutral-200/80 space-y-1">
                             <span className="text-3xs font-extrabold uppercase text-neutral-400 block mb-1">
-                              Included Courses ({pkg.lineItems.length}):
+                              {isPublicPkg ? `Walk-Up Menu Items (${pkg.lineItems.length}):` : `Included Courses (${pkg.lineItems.length}):`}
                             </span>
                             {pkg.lineItems.slice(0, 3).map((item, idx) => (
                               <div key={idx} className="flex items-center justify-between text-2xs text-neutral-700">
                                 <span className="font-semibold truncate mr-2">• {item.title}</span>
-                                <span className="text-neutral-400 font-mono">${item.price}</span>
+                                <span className="text-neutral-400 font-mono">${Number(item.price || 0).toFixed(2)}</span>
                               </div>
                             ))}
                             {pkg.lineItems.length > 3 && (
@@ -1446,9 +1834,11 @@ export const SavedPackagesCRUDManager: React.FC<SavedPackagesCRUDManagerProps> =
                           )}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </>

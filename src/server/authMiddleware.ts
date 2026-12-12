@@ -183,6 +183,134 @@ function decodeFirestoreValue(val: any): any {
 }
 
 /**
+ * Fetches an IAM OAuth2 access token from the GCP Metadata Server when running on Cloud Run / GCE.
+ * Cached in-memory until 60 seconds prior to expiry; fails fast locally.
+ */
+let cachedGcpAccessToken = '';
+let cachedGcpTokenExpiresAt = 0;
+
+export async function fetchGcpServiceAccountToken(): Promise<string | null> {
+  const now = Date.now();
+  if (cachedGcpAccessToken && cachedGcpTokenExpiresAt > now) {
+    return cachedGcpAccessToken;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
+  try {
+    const res = await fetch(
+      'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+      {
+        headers: { 'Metadata-Flavor': 'Google' },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token?: string; expires_in?: number };
+    if (!data?.access_token) return null;
+    const ttlSec = Math.max(60, (Number(data.expires_in) || 300) - 60);
+    cachedGcpAccessToken = data.access_token;
+    cachedGcpTokenExpiresAt = now + ttlSec * 1000;
+    return cachedGcpAccessToken;
+  } catch {
+    clearTimeout(timeout);
+    return null;
+  }
+}
+
+/**
+ * Reads a Firestore document via REST API using the Cloud Run IAM Service Account
+ * (bypasses client security rules safely on the server), with optional Super Admin user-token fallback for local dev.
+ */
+export async function fetchFirestoreDocAsAdmin(
+  collectionName: string,
+  docId: string,
+  fallbackSuperAdminIdToken?: string
+): Promise<Record<string, any> | null> {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(docId)) return null;
+  const gcpToken = await fetchGcpServiceAccountToken();
+  if (gcpToken) {
+    const docData = await fetchFirestoreDocAsUser(collectionName, docId, gcpToken);
+    if (docData) return docData;
+  }
+  if (fallbackSuperAdminIdToken) {
+    return fetchFirestoreDocAsUser(collectionName, docId, fallbackSuperAdminIdToken);
+  }
+  return null;
+}
+
+/**
+ * Writes/merges a Firestore document via REST API using the Cloud Run IAM Service Account
+ * (or optional Super Admin user token fallback).
+ */
+function encodeFirestoreValue(val: any): any {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (typeof val === 'string') return { stringValue: val };
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map(encodeFirestoreValue) } };
+  }
+  if (typeof val === 'object') {
+    const fields: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) {
+        fields[k] = encodeFirestoreValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+export async function patchFirestoreDocAsAdmin(
+  collectionName: string,
+  docId: string,
+  payload: Record<string, any>,
+  fallbackSuperAdminIdToken?: string
+): Promise<boolean> {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(docId)) return false;
+  const { projectId, firestoreDatabaseId } = getFirebaseRuntimeConfig();
+  if (!projectId) return false;
+
+  const token = (await fetchGcpServiceAccountToken()) || fallbackSuperAdminIdToken;
+  if (!token) return false;
+
+  const keys = Object.keys(payload).filter((k) => payload[k] !== undefined);
+  if (keys.length === 0) return true;
+
+  const dbPath = encodeURIComponent(firestoreDatabaseId || '(default)');
+  const maskParams = keys.map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/${dbPath}/documents/${encodeURIComponent(collectionName)}/${encodeURIComponent(
+    docId
+  )}?${maskParams}`;
+
+  const fields: Record<string, any> = {};
+  for (const k of keys) {
+    fields[k] = encodeFirestoreValue(payload[k]);
+  }
+
+  try {
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ fields }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads a Firestore document via REST API authenticated as the verified caller.
  */
 export async function fetchFirestoreDocAsUser(
